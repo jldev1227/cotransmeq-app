@@ -25,6 +25,7 @@
 		type DestinatarioTipo
 	} from '$lib/api/plan-trabajo';
 	import { AREA_LABELS, type Area } from '$lib/config/permissions';
+	import HseqWorkspace from '$lib/components/HseqWorkspace.svelte';
 
 	let planes = $state<any[]>([]);
 	let planId = $state('');
@@ -613,6 +614,7 @@
 		const params = new URLSearchParams(window.location.search);
 		planId = params.get('planId') ?? '';
 		ocurrenciaFoco = params.get('ocurrenciaId') ?? '';
+		if (params.get('seccion') === 'hseq') return;
 		if (ocurrenciaFoco) {
 			busquedaActividades = '';
 			filtrosActividades = { ...filtrosActividades, q: '', estado: 'TODAS', pagina: 1 };
@@ -856,6 +858,11 @@
 <svelte:head><title>Plan anual HSEQ/PESV</title></svelte:head>
 
 <main class="plan-page">
+	{#if page.url.searchParams.get('seccion') === 'hseq'}
+		<nav class="workspace-switch" aria-label="Espacios del plan"><a href="/dashboard/plan-trabajo">Plan anual</a><span aria-current="page">Centro de evidencias</span></nav>
+		<HseqWorkspace />
+	{:else}
+	<nav class="workspace-switch" aria-label="Espacios del plan"><span aria-current="page">Plan anual</span><a href="/dashboard/plan-trabajo?seccion=hseq">Centro de evidencias</a></nav>
 	<header class="page-card plan-header">
 		<div class="plan-heading">
 			<p class="eyebrow">CENTRO DE CONTROL · HSEQ / PESV</p>
@@ -1871,6 +1878,7 @@
 			</div>
 		</section>
 	{/if}
+	{/if}
 </main>
 
 <style>
@@ -1884,6 +1892,9 @@
 		padding: 1.5rem;
 		color: var(--text-primary);
 	}
+	.workspace-switch { display:flex; gap:.35rem; width:max-content; max-width:100%; padding:.25rem; border:1px solid var(--border-color,#e1e7e3); border-radius:10px; background:var(--surface-secondary,#f5f7f6); }
+	.workspace-switch a,.workspace-switch span { padding:.48rem .72rem; border-radius:7px; color:var(--text-secondary,#68766e); text-decoration:none; font-size:.78rem; font-weight:650; white-space:nowrap; }
+	.workspace-switch [aria-current="page"] { color:var(--text-primary,#24332b); background:var(--surface-primary,#fff); box-shadow:0 1px 3px #15291c16; }
 	.plan-header,
 	.section-head {
 		display: flex;
