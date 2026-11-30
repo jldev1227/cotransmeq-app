@@ -2659,6 +2659,7 @@ function zonaDesprendible(args: {
 	 * conocer las filas de los recargos y de las casillas, que van más abajo.
 	 */
 	let celdaSalarioDevengado: string | null = null;
+	let celdaIncapacidad: string | null = null;
 	let celdaVacaciones: string | null = null;
 	/// La licencia COTIZA: entra en la base prestacional como un devengo más.
 	let celdaLicencia: string | null = null;
@@ -2765,6 +2766,7 @@ function zonaDesprendible(args: {
 			}
 
 			if (dev.clave === 'salario') celdaSalarioDevengado = `${L(colDevValor)}${r + 1}`;
+			if (dev.clave === 'incapacidad') celdaIncapacidad = `${L(colDevValor)}${r + 1}`;
 			if (dev.clave === 'vacaciones') celdaVacaciones = `${L(colDevValor)}${r + 1}`;
 			if (dev.clave === 'licencia') celdaLicencia = `${L(colDevValor)}${r + 1}`;
 			if (dev.clave === 'ajuste_salarial') celdaDiasVillanueva = `${L(colDevCant)}${r + 1}`;
@@ -3556,7 +3558,7 @@ function zonaDesprendible(args: {
 	 *
 	 * Reproduce `baseIbc` de `liquidar.ts`, y SOLO esa suma:
 	 *
-	 *     salario devengado + vacaciones + parte del ajuste + recargos que cotizan
+	 *     salario devengado + incapacidad + vacaciones + parte del ajuste + recargos
 	 *
 	 * · La parte del ajuste es la diferencia a nivelar —«Salario villanueva»
 	 *   menos el básico, nunca negativa— prorrateada por los días que se le
@@ -3607,7 +3609,7 @@ function zonaDesprendible(args: {
 					`+IF(${cbGeopark}="${CHECKBOX_SI}",${sumaGeopark},0)`
 				: '0';
 		const ibc =
-			`${celdaSalarioDevengado}+${celdaVacaciones ?? 0}+${celdaLicencia ?? 0}` +
+			`${celdaSalarioDevengado}+${celdaIncapacidad ?? 0}+${celdaVacaciones ?? 0}+${celdaLicencia ?? 0}` +
 			`+${parteAjuste}+${porCasillas}`;
 		/// Las dos palancas de «descontar sobre el salario» son fijas por
 		/// liquidación —no se tocan en la hoja—, así que se resuelven aquí.
