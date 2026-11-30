@@ -542,6 +542,10 @@ export async function construirDocDefinition(
 	const diasDe = (ini?: string | null, fin?: string | null) =>
 		ini && fin ? obtenerDiferenciaDias(String(ini).slice(0, 10), String(fin).slice(0, 10)) : 0;
 	const textoDias = (n: number) => (n > 0 ? `${n} día${n === 1 ? '' : 's'}` : '');
+	const fechaEtiqueta = (fecha?: string | null) => {
+		const coincidencia = String(fecha ?? '').slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+		return coincidencia ? `${coincidencia[3]}/${coincidencia[2]}/${coincidencia[1]}` : '';
+	};
 	const verDetalle = 'Ver recargos detallados más adelante';
 
 	const basicos: LineaDiseno[] = [
@@ -552,11 +556,19 @@ export async function construirDocDefinition(
 		},
 		{ concepto: 'Auxilio de transporte', valor: formatCurrency(item.auxilio_transporte) }
 	];
-	if (Number(safeValue(item.valor_incapacidad, 0)) > 0) {
-		const n =
-			diasDe(item.periodo_incapacidad_inicio, item.periodo_incapacidad_fin) ||
-			diasDe(item.periodo_start_incapacidad, item.periodo_end_incapacidad);
-		basicos.push({ concepto: 'Remuneración por incapacidad', cantidad: textoDias(n) || '-', valor: formatCurrency(item.valor_incapacidad) });
+	const incapacidadDesde = item.periodo_incapacidad_inicio || item.periodo_start_incapacidad;
+	const incapacidadHasta = item.periodo_incapacidad_fin || item.periodo_end_incapacidad;
+	const valorIncapacidad = Number(safeValue(item.valor_incapacidad, 0));
+	if (valorIncapacidad > 0 || (incapacidadDesde && incapacidadHasta)) {
+		const n = diasDe(incapacidadDesde, incapacidadHasta);
+		const desde = fechaEtiqueta(incapacidadDesde);
+		const hasta = fechaEtiqueta(incapacidadHasta);
+		basicos.push({
+			concepto: 'Remuneración por incapacidad',
+			detalle: desde && hasta ? `Período: ${desde} al ${hasta}` : undefined,
+			cantidad: textoDias(n) || '-',
+			valor: formatCurrency(valorIncapacidad)
+		});
 	}
 	// Licencia de maternidad o paternidad: se paga y cotiza como el salario.
 	if (Number(safeValue((item as any).total_licencia, 0)) > 0) {

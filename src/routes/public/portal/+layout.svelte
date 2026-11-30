@@ -110,12 +110,6 @@
       icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4'
     },
     {
-      path: '/public/portal/actividades',
-      label: 'Actividades HSEQ/PESV',
-      shortLabel: 'Actividades',
-      icon: 'M9 5h10M9 12h10M9 19h10M4 5h.01M4 12h.01M4 19h.01'
-    },
-    {
       path: '/public/portal/servicios',
       label: 'Servicios',
       shortLabel: 'Servicios',
@@ -150,7 +144,6 @@
 
   /// La lista completa sigue activa en su ruta; estos accesos no caben en la navegación global.
   const rutasSinAccesoEnMenu = [
-    '/public/portal/actividades',
     '/public/portal/capacitaciones',
     '/public/portal/viaticos'
   ];

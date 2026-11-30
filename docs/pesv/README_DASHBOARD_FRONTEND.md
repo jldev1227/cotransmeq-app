@@ -1,20 +1,21 @@
-# Dashboard frontend PESV
+# Centro de evidencias HSEQ / PESV
 
 ## Objetivo
 
-Reemplazar la pantalla concentrada en estadísticas y modales manuales por un centro de trabajo
-orientado a cumplimiento. `src/routes/dashboard/pesv/+page.svelte` queda como orquestador; las
-vistas, tablas, indicadores, evidencias y diálogos viven en componentes separados.
+La ruta `/dashboard/plan-trabajo` aloja el Centro de evidencias HSEQ/PESV. La interfaz consolida
+requisitos, evidencias, indicadores y seguimiento con datos propios de Cotransmeq.
 
 ## Navegación
 
-1. **Resumen:** cumplimiento global/por fase, alertas críticas y pendientes del usuario.
-2. **24 pasos:** matriz normativa con estado, responsable, plazo y evidencias.
-3. **Indicadores:** las 13 fichas, tendencia, meta, fórmula y procedencia.
-4. **Operación segura:** jornada, velocidad, inspecciones, siniestros y desplazamientos.
-5. **Documentos:** vencimientos y faltantes por conductor, vehículo, tercero y contrato.
-6. **Plan anual:** listado/calendario de actividades, metas, programas y soportes.
-7. **Contratos/FUEC:** cobertura por servicio y enlaces a Extractos.
+1. **Generalidades:** ficha de empresa y sedes.
+2. **Resumen:** cobertura de requisitos, evidencias pendientes y alertas.
+3. **Requisitos:** catálogo base con evidencias esperadas normalizadas.
+4. **Asignaciones:** solicitudes de documentos con responsables y seguimiento mensual.
+5. **Cronograma:** actividades únicas o recurrentes, ejecución e historial.
+6. **Cargue de evidencias:** soportes vinculados a requisitos e ítems.
+7. **Historial de evidencias:** consulta y exportación de registros.
+8. **Indicadores:** definiciones y valores por vigencia/periodo.
+9. **Análisis normativo:** aplicabilidad y fundamento por requisito.
 
 La URL conserva `vista`, `anio`, `trimestre`, `mes`, `estado`, `area`, `responsable`, `q` y
 `pagina`. Los valores por defecto no se escriben. Búsqueda, back/forward, recarga y enlaces
@@ -23,22 +24,17 @@ compartidos usan el núcleo común de listados.
 ## Componentes previstos
 
 - Encabezado de ciclo y selector de periodo.
-- `ResumenCumplimiento`, `MatrizPasos`, `DetallePaso` y `BandejaEvidencias`.
-- `TarjetaIndicador`, `DetalleIndicador` y `CoberturaDatos`.
-- Tablas de operación, documentos y cobertura FUEC.
-- Plan anual con listado y calendario reutilizando la funcionalidad actual.
-- Modales de evidencia, revisión, riesgo, meta, siniestro y evento manual autorizado.
+- Una vista principal con pestañas y filtros por vigencia/sede.
+- Registros normalizados para requisitos, evidencias, indicadores y análisis normativo.
+- Carga directa de archivos al bucket privado con validación de integridad.
+- Seguimiento de actividades y asignaciones asociado al mismo catálogo de requisitos.
 
 ## Comportamiento
 
-- Cada tarjeta muestra valor, meta, periodo, tendencia y estado textual además del color.
-- `SIN_DATOS` explica insumos ausentes y ofrece un enlace para corregirlos.
-- Un paso no muestra `CUMPLE` si tiene soporte obligatorio pendiente, rechazado o vencido.
-- El detalle de indicador muestra fórmula y registros incluidos/excluidos.
-- Las acciones se adaptan al nivel de permiso recibido por API; la UI no sustituye la
-  autorización del servidor.
-- HSEQ dispone de bandeja de revisión; un aportante ve sus pendientes, pero no puede aprobar.
-- No se vuelve a ofrecer registro manual de preoperacional cuando Formularios es la fuente.
+- Cada evidencia puede cubrir varios requisitos e ítems, con revisión independiente.
+- Los valores mensuales de indicadores enlazan sus soportes.
+- La API conserva auditoría, estados e historial de reprogramaciones.
+- La UI no sustituye la autorización del servidor.
 
 ## Diseño y accesibilidad
 

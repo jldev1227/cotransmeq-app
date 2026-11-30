@@ -351,6 +351,13 @@ export interface HojaNominaDTO {
 	licencia?: {
 		aplica: boolean;
 		desde: string | null;
+	/** Fechas del periodo de incapacidad y valor derivado por el motor de nómina. */
+	incapacidad?: {
+		desde: string | null;
+		hasta: string | null;
+		dias: number;
+		valor: number;
+	};
 		hasta: string | null;
 		dias: number;
 		salarioBase: number;
@@ -752,9 +759,7 @@ const MIN_COLUMNAS = 27;
 // ─── Estilos ──────────────────────────────────────────────────────────
 
 const FMT_COP = '"$"#,##0;[Red]-"$"#,##0';
-/// La base prestacional admite décimas de día.
-const FMT_DIAS_1 = '0.0';
-/// El bono de nivelación admite centésimas y las muestra con dos decimales fijos.
+/// Los días de nivelación y de base se presentan con dos decimales fijos.
 const FMT_DIAS_2 = '0.00';
 /**
  * Las horas van SIN patrón a propósito.
@@ -1754,7 +1759,7 @@ function leyendaPlacas(args: {
 
 	// ── Aviso SOLO si se queda fuera una placa que sí tiene bonos ──────────
 	if (omitidas.length) {
-		nota(`Con bonos y sin columna: ${omitidas.map((p) => p.placa).join(', ')}`);
+		nota(`Bonos no mostrados (límite de ${maxPlacas} columnas): ${omitidas.map((p) => p.placa).join(', ')}`);
 	}
 }
 
@@ -3205,7 +3210,7 @@ function zonaDesprendible(args: {
 		celdaDiasBase = `${L(colDevValor)}${r + 1}`;
 		campo(r, colDevValor, SPAN.DESP_VALOR, {
 			v: hoja.diasAjusteDeducciones ?? '',
-			s: { ...editable(), ht: HorizontalAlign.CENTER, n: { pattern: FMT_DIAS_1 } }
+			s: { ...editable(), ht: HorizontalAlign.CENTER, n: { pattern: FMT_DIAS_2 } }
 		});
 		bind(r, colDevValor, {
 			entityType: 'liquidacion',
@@ -3414,6 +3419,57 @@ function zonaDesprendible(args: {
 			'salario_licencia',
 			FMT_COP
 		);
+
+	/**
+	 * PERIODO DE INCAPACIDAD.
+	 *
+	 * Las fechas se guardan en la liquidación y los días salen de ellas,
+	 * contando el día de inicio. El valor conserva la regla vigente del motor;
+	 * este bloque no introduce una fórmula salarial nueva.
+	 */
+	const incap = hoja.incapacidad;
+	if (incap && hoja.liquidacionId) {
+		r++;
+		campo(r, c0, SPAN.VAC_ROTULO + SPAN.VAC_VALOR, { v: 'INCAPACIDAD', s: cabecera() });
+		r++;
+
+		const filaIncap = (
+			rotulo: string,
+			valor: string | number,
+			campoBd: string | null,
+			formato?: string
+		) => {
+			campo(r, c0, SPAN.VAC_ROTULO, { v: rotulo, s: { ...base(), fs: 9 } });
+			campo(r, c0 + SPAN.VAC_ROTULO, SPAN.VAC_VALOR, {
+				v: valor,
+				s: {
+					...(campoBd ? editable() : derivada()),
+					ht: campoBd ? HorizontalAlign.RIGHT : HorizontalAlign.CENTER,
+					...(formato ? { n: { pattern: formato } } : {})
+				}
+			});
+			if (campoBd) {
+				bind(r, c0 + SPAN.VAC_ROTULO, {
+					entityType: 'liquidacion',
+					entityId: hoja.liquidacionId!,
+					field: campoBd,
+					conductorId: hoja.conductorId
+				});
+			}
+			r++;
+		};
+
+		filaIncap('FECHA INICIO', incap.desde ?? '', 'periodo_start_incapacidad');
+		filaIncap('FECHA FIN', incap.hasta ?? '', 'periodo_end_incapacidad');
+		filaIncap('DÍAS', incap.dias || '', null);
+		filaIncap('VALOR (DERIVADO)', Math.round(incap.valor), null, FMT_COP);
+
+		campo(r, c0, SPAN.VAC_ROTULO + SPAN.VAC_VALOR, {
+			v: 'Los días incluyen el de inicio. El valor usa la regla vigente de nómina.',
+			s: { ...base(), fs: 8, cl: { rgb: '#6B7280' } }
+		});
+		r++;
+	}
 
 		campo(r, c0, SPAN.VAC_ROTULO + SPAN.VAC_VALOR, {
 			v: 'Los días incluyen el de inicio. El valor es salario ÷ 30 × días, y cotiza.',
