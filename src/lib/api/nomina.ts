@@ -615,6 +615,19 @@ export const toggleDesprendibleTablasVisible = async (liquidacionIds: string[], 
 	return response.data;
 };
 
+/** Controla por separado la impresión de la planilla de días laborados OP-FR-03. */
+export const toggleDesprendibleControlDiasVisible = async (
+	liquidacionIds: string[],
+	visible: boolean
+) => {
+	const response = await apiClient.patch<{
+		success: boolean;
+		message: string;
+		data: { count: number; visible: boolean };
+	}>('/api/liquidaciones/desprendible-control-dias-visible', { liquidacionIds, visible });
+	return response.data;
+};
+
 /**
  * Generar un archivo ZIP con múltiples PDFs de desprendibles
  */
