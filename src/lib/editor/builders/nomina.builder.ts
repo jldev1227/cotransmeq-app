@@ -351,19 +351,19 @@ export interface HojaNominaDTO {
 	licencia?: {
 		aplica: boolean;
 		desde: string | null;
-	/** Fechas del periodo de incapacidad y valor derivado por el motor de nómina. */
-	incapacidad?: {
-		desde: string | null;
-		hasta: string | null;
-		dias: number;
-		valor: number;
-	};
 		hasta: string | null;
 		dias: number;
 		salarioBase: number;
 		/// `true` mientras la liquidación no fije `salario_licencia`: entonces
 		/// se liquida sobre el básico. Opcional por los payloads viejos.
 		salarioHeredado?: boolean;
+	};
+	/** Fechas del periodo de incapacidad y valor derivado por el motor de nómina. */
+	incapacidad?: {
+		desde: string | null;
+		hasta: string | null;
+		dias: number;
+		valor: number;
 	};
 	devengos: ConceptoDTO[];
 	deducciones: ConceptoDTO[];
