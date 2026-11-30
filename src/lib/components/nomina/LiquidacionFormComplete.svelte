@@ -1560,6 +1560,7 @@
 		// Base de cálculo para salud y pensión (IBC).
 		// Componentes incluidos cuando NO se marca "Descontar del Salario Base":
 		//   - Salario devengado
+		//   - Valor completo de la incapacidad del periodo
 		//   - Vacaciones (si aplica)
 		//   - Fracción del ajuste salarial (Villanueva) según diasAjusteDeducciones
 		//   - 100% de los recargos de PAREX (si isAjusteParex) o de TODOS los
@@ -1570,20 +1571,15 @@
 		// Si descontarSaludSalario / descontarPensionSalario está activo, la base
 		// es el salario base puro (IBC reducido). Cada deducción tiene su flag
 		// independiente, así que una puede usar IBC y la otra no.
-		const baseCalculoSalud = descontarSaludSalario
-			? salarioBase
-			: salarioDevengado +
-				totalVacaciones +
-				ajusteParaBase +
-				recargosAjusteParaBase +
-				recargosGeoparkParaBase;
-		const baseCalculoPension = descontarPensionSalario
-			? salarioBase
-			: salarioDevengado +
-				totalVacaciones +
-				ajusteParaBase +
-				recargosAjusteParaBase +
-				recargosGeoparkParaBase;
+		const baseIbc =
+			salarioDevengado +
+			valorIncapacidad +
+			totalVacaciones +
+			ajusteParaBase +
+			recargosAjusteParaBase +
+			recargosGeoparkParaBase;
+		const baseCalculoSalud = descontarSaludSalario ? salarioBase : baseIbc;
+		const baseCalculoPension = descontarPensionSalario ? salarioBase : baseIbc;
 		// La "Base Prestacional" del resumen refleja la base efectiva mayor que se usa
 		// (cuando algún flag está activo, se reduce al salario base del conductor)
 		const baseCalculo = Math.max(baseCalculoSalud, baseCalculoPension);
