@@ -75,11 +75,11 @@
 		const match = pathname.match(/^\/dashboard(?:\/([^/]+))?/);
 		if (!match) return;
 		const esRecorridos = pathname.startsWith('/dashboard/conductores/recorridos');
-		// El plan tiene URL propia, pero comparte el permiso HSEQ que protege su API.
-		const esPlanTrabajo = pathname.startsWith('/dashboard/plan-trabajo');
+		// El Centro de evidencias conserva su ruta y permiso HSEQ del dashboard.
+		const esCentroEvidencias = pathname.startsWith('/dashboard/plan-trabajo');
 		const moduleId = esRecorridos
 			? 'recorridos'
-			: esPlanTrabajo
+			: esCentroEvidencias
 				? 'acciones-correctivas'
 				: match[1] ?? 'dashboard';
 

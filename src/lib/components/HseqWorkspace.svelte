@@ -1,326 +1,434 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
+	import { CalendarDays, ChartNoAxesCombined, ClipboardCheck, ClipboardList, FileClock, FileUp, History, House, Search, ShieldCheck, UsersRound, Scale, Plus, Download, Check, ChevronRight, Building2, ArrowUpRight } from 'lucide-svelte';
 	import { hseqApi } from '$lib/api/hseq';
 	import { toast } from '$lib/stores/toast';
-	import { CalendarDays, Check, ClipboardList, FileCheck2, FilePlus2, RefreshCw, Search, ShieldCheck, UsersRound } from 'lucide-svelte';
 
-	type Section = 'generalidades' | 'requisitos' | 'evidencias' | 'indicadores' | 'cronograma';
-	const sections: { id: Section; label: string; icon: typeof ShieldCheck }[] = [
-		{ id: 'generalidades', label: 'Generalidades', icon: ShieldCheck },
+	type TabId = 'generalidades' | 'resumen' | 'requisitos' | 'asignaciones' | 'cronograma' | 'cargar' | 'registro' | 'indicadores' | 'normas';
+	const tabs: { id: TabId; label: string; icon: typeof House }[] = [
+		{ id: 'generalidades', label: 'Generalidades', icon: House },
+		{ id: 'resumen', label: 'Resumen', icon: ChartNoAxesCombined },
 		{ id: 'requisitos', label: 'Requisitos', icon: ClipboardList },
-		{ id: 'evidencias', label: 'Evidencias', icon: FileCheck2 },
-		{ id: 'indicadores', label: 'Indicadores', icon: RefreshCw },
-		{ id: 'cronograma', label: 'Cronograma', icon: CalendarDays }
+		{ id: 'asignaciones', label: 'Asignaciones', icon: UsersRound },
+		{ id: 'cronograma', label: 'Cronograma', icon: CalendarDays },
+		{ id: 'cargar', label: 'Cargue de evidencias', icon: FileUp },
+		{ id: 'registro', label: 'Historial de evidencias', icon: History },
+		{ id: 'indicadores', label: 'Indicadores', icon: ChartNoAxesCombined },
+		{ id: 'normas', label: 'Análisis normativo', icon: Scale }
 	];
-	let section = $state<Section>('generalidades');
+	const periodos = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+	const resultados = [
+		{ value: 'SIN_EVIDENCIA', label: 'Sin evidencia' },
+		{ value: 'POR_REVISAR', label: 'Por revisar' },
+		{ value: 'REQUIERE_AJUSTE', label: 'Requiere ajuste' },
+		{ value: 'PARCIAL', label: 'Parcial' },
+		{ value: 'CUMPLE', label: 'Cumple' },
+		{ value: 'NO_APLICA', label: 'No aplica' }
+	];
+	const perfilInicial: Record<string, any> = {
+		razon: '', nit: '', replegal: '', ciiu: '', actividad: 'Servicio público de transporte terrestre automotor especial de pasajeros.',
+		habilitacion: '', domicilio: '', modalidades: [], radio: 'Nacional', directos: '', contratistas: '', aprendices: '', riesgo: '', arl: '', turnos: '',
+		mision: '1', vprop: '', vvinc: '', vnoauto: '', conductores: '', clases: '', respel: '', mtto: 'No', lavado: 'No', combust: 'No',
+		certificador: '', isovence: '', rucpct: '', rucfecha: '', clientes: '', exclusiones: '', respsst: '', formsst: '', licsst: '', liderpesv: ''
+	};
+	const camposPerfil = [
+		{ grupo: 'Identificación y actividad', campos: [
+			{ key: 'razon', label: 'Razón social' }, { key: 'nit', label: 'NIT' }, { key: 'replegal', label: 'Representante legal' },
+			{ key: 'ciiu', label: 'Código CIIU principal' }, { key: 'actividad', label: 'Actividad económica y objeto', type: 'textarea' },
+			{ key: 'habilitacion', label: 'Habilitación MinTransporte' }, { key: 'domicilio', label: 'Domicilio de habilitación' },
+			{ key: 'modalidades', label: 'Modalidades de servicio', type: 'text' }, { key: 'radio', label: 'Radio de acción' }
+		]},
+		{ grupo: 'Personas, operación y vehículos', campos: [
+			{ key: 'directos', label: 'Trabajadores directos' }, { key: 'contratistas', label: 'Contratistas y en misión' }, { key: 'aprendices', label: 'Aprendices y practicantes' },
+			{ key: 'riesgo', label: 'Clase de riesgo ARL' }, { key: 'arl', label: 'ARL' }, { key: 'turnos', label: 'Turnos o jornadas' },
+			{ key: 'mision', label: 'Misionalidad PESV' }, { key: 'vprop', label: 'Vehículos propios' }, { key: 'vvinc', label: 'Vehículos vinculados o de terceros' },
+			{ key: 'vnoauto', label: 'Vehículos no automotores' }, { key: 'conductores', label: 'Conductores (directos y contratistas)' }, { key: 'clases', label: 'Clases de vehículo' }
+		]},
+		{ grupo: 'Aspectos HSEQ y certificaciones', campos: [
+			{ key: 'respel', label: 'Residuos peligrosos generados (kg/mes)' }, { key: 'mtto', label: 'Mantenimiento propio de vehículos' },
+			{ key: 'lavado', label: 'Lavado de vehículos propio' }, { key: 'combust', label: 'Almacenamiento de combustible' },
+			{ key: 'certificador', label: 'Organismo certificador ISO' }, { key: 'isovence', label: 'Vigencia certificados ISO', type: 'date' },
+			{ key: 'rucpct', label: 'Última calificación RUC (%)' }, { key: 'rucfecha', label: 'Fecha última auditoría RUC', type: 'date' },
+			{ key: 'clientes', label: 'Principales clientes y exigencias contractuales', type: 'textarea' }, { key: 'exclusiones', label: 'Exclusiones declaradas en el alcance', type: 'textarea' },
+			{ key: 'respsst', label: 'Responsable del SG-SST' }, { key: 'formsst', label: 'Formación del responsable' },
+			{ key: 'licsst', label: 'Licencia SST vigente hasta', type: 'date' }, { key: 'liderpesv', label: 'Líder del PESV' }
+		]}
+	];
+	const opcionesSelect: Record<string, string[]> = {
+		radio: ['Nacional', 'Departamental', 'Municipal'], riesgo: ['I', 'II', 'III', 'IV', 'V'], mision: ['Prestación de servicios de transporte', 'Otra actividad que usa vehículos'],
+		mtto: ['No, se contrata con talleres', 'Sí, en instalaciones propias'], lavado: ['No, se contrata', 'Sí, en instalaciones propias'], combust: ['No', 'Sí']
+	};
+	const estadoActividad = ['PROGRAMADA', 'EN_EJECUCION', 'EJECUTADA', 'REPROGRAMADA', 'CANCELADA'];
+	const periodicidades = ['UNICA', 'DIARIA', 'SEMANAL', 'BIMENSUAL', 'BIMESTRAL', 'TRIMESTRAL', 'SEMESTRAL', 'ANUAL'];
+
+	let tab = $state<TabId>('generalidades');
 	let vigencia = $state(new Date().getFullYear());
+	let sedeFiltro = $state('');
 	let mes = $state(new Date().getMonth() + 1);
 	let cargando = $state(true);
 	let guardando = $state(false);
 	let error = $state('');
-	let perfil = $state<Record<string, string>>({
-		empresa: '', nit: '', representante_legal: '', sede_principal: '', responsable_hseq: '',
-		correo_contacto: '', telefono_contacto: '', direccion: '', ciudad: ''
-	});
+	let perfil = $state<Record<string, any>>({ ...perfilInicial });
+	let sedes = $state<any[]>([]);
 	let requisitos = $state<any[]>([]);
 	let evidencias = $state<any[]>([]);
-	let ocurrenciasPlan = $state<any[]>([]);
 	let indicadores = $state<any[]>([]);
 	let cronograma = $state<any[]>([]);
-	let historial = $state<any[]>([]);
+	let asignaciones = $state<any[]>([]);
 	let responsables = $state<{ usuarios: any[]; conductores: any[] }>({ usuarios: [], conductores: [] });
-	let busquedaRequisitos = $state('');
-	let busquedaIndicadores = $state('');
-	let formRequisito = $state({ nombre: '', numeral: '', elemento: '', descripcion: '', frecuencia: '' });
-	let formEvidencia = $state({ actividad: '', fecha_ejecucion: fechaHoyBogota(), sede: '', responsable: '', codigo_formato: '', descripcion: '', ocurrencia_id: '' });
-	let requisitosElegidos = $state<string[]>([]);
-	let archivosSeleccionados = $state<File[]>([]);
-	let inputArchivos = $state<HTMLInputElement | undefined>(undefined);
-	let revision = $state<Record<string, string>>({});
-	let drafts = $state<Record<string, { numerador: string; denominador: string; observacion: string; estado: string; evidencia_ids: string[] }>>({});
-	let formActividad = $state({ actividad: '', programa: 'HSEQ / PESV', fecha_programada: fechaHoyBogota(), repetir_hasta: '', periodicidad: 'UNICA', responsable_usuario_id: '', responsable: '', sede: '' });
-	let filtroEstado = $state('TODAS');
-	let filtroEstadoEvidencia = $state('TODAS');
+	let normas = $state<any[]>([]);
+	let analisis = $state<any[]>([]);
+	let requisitosSinAnalisis = $state<any[]>([]);
+	let auditoria = $state<any[]>([]);
+	let qRequisito = $state('');
+	let filtroElemento = $state('');
+	let filtroNorma = $state('');
+	let filtroRequisito = $state('');
+	let filtroEvidencia = $state('TODAS');
+	let filtroAsignacion = $state('TODAS');
+	let filtroActividad = $state('TODAS');
+	let qHistorial = $state('');
+	let qIndicador = $state('');
+	let programaIndicador = $state('');
+	let frecuenciaIndicador = $state('');
+	let formSede = $state({ nombre: '', ciudad: '', departamento: '', direccion: '' });
+	let formReq = $state({ codigo: '', elemento: '', numeral: '', nombre: '', descripcion: '', tipo_evidencia: '', frecuencia: '', normas: '', items: '' });
+	let formEv = $state({ actividad: '', fecha_ejecucion: '', tipo_evidencia: '', responsable: '', codigo_formato: '', descripcion: '', ubicacion: '' });
+	let requisitosEv = $state<string[]>([]);
+	let itemsEv = $state<Record<string, string[]>>({});
+	let sedesEv = $state<string[]>([]);
+	let archivosEv = $state<File[]>([]);
+	let archivoUbicacion = $state<Record<string, string>>({});
+	let draftIndicadores = $state<Record<string, any>>({});
+	let formAct = $state({ actividad: '', requisito_id: '', programa: '', fecha_programada: '', periodicidad: 'UNICA', repetir_hasta: '', responsable_usuario_id: '', responsable: '', observacion: '' });
+	let sedesAct = $state<string[]>([]);
+	let monthAssignment = $state<number[]>([1, 2, 3, 4, 5, 6]);
+	let formAsignacion = $state({ requisito_id: '', cronograma_id: '', actividad: '', documento: '', codigo_formato: '', vigencia: new Date().getFullYear(), fecha_limite: '', medio_entrega: 'CORREO', instrucciones: '', solicitante: '' });
+	let recipients = $state<Array<{ tipo: 'ADMIN' | 'CONDUCTOR'; id: string; nombre: string; sede_ids: string[] }>>([{ tipo: 'ADMIN', id: '', nombre: '', sede_ids: [] }]);
+	let formNorma = $state({ codigo: '', nombre: '', entidad_emisora: '', tipo: '', fecha_expedicion: '', descripcion: '', texto: '' });
+	let analysisDrafts = $state<Record<string, any>>({});
+	let analysisPaste = $state('');
+	let activityDrafts = $state<Record<string, any>>({});
+	let followupDrafts = $state<Record<string, any>>({});
+	let avisoDias = $state('7');
 
-	const meses = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-	function fechaHoyBogota() {
-		const partes = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
-		const parte = (tipo: string) => partes.find((item) => item.type === tipo)?.value ?? '01';
-		return `${parte('year')}-${parte('month')}-${parte('day')}`;
-	}
-	const requisitosFiltrados = $derived(requisitos.filter((item) => `${item.codigo} ${item.numeral ?? ''} ${item.nombre} ${item.descripcion ?? ''}`.toLocaleLowerCase('es').includes(busquedaRequisitos.toLocaleLowerCase('es'))));
-	const indicadoresFiltrados = $derived(indicadores.filter((item) => `${item.codigo} ${item.programa} ${item.nombre}`.toLocaleLowerCase('es').includes(busquedaIndicadores.toLocaleLowerCase('es'))));
-	const evidenciasFiltradas = $derived(evidencias.filter((item) => filtroEstadoEvidencia === 'TODAS' || item.estado === filtroEstadoEvidencia));
-	const agendaFiltrada = $derived(cronograma.filter((item) => filtroEstado === 'TODAS' || item.estado === filtroEstado));
-	const fechaHumana = (value: string | Date) => new Date(value).toLocaleDateString('es-CO', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+	const mesNombre = (m: number) => periodos[m - 1] ?? '';
+	const fechaHoy = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date());
+	const fechaHumana = (value: string | Date | null) => value ? new Date(value).toLocaleDateString('es-CO', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '—';
 	const bytesHumano = (value: number) => value < 1024 * 1024 ? `${Math.ceil(value / 1024)} KB` : `${(value / (1024 * 1024)).toFixed(1)} MB`;
+	const clabeArchivo = (file: File) => `${file.name}-${file.size}-${file.lastModified}`;
+	const elementos = $derived([...new Set(requisitos.map((item) => item.elemento).filter(Boolean))].sort());
+	const normasDisponibles = $derived([...new Set(requisitos.flatMap((item) => (item.normas ?? []).map((rel: any) => rel.norma_codigo)))].sort());
+	const requisitosFiltrados = $derived(requisitos.filter((item) => {
+		const q = qRequisito.toLocaleLowerCase('es');
+		const texto = `${item.codigo} ${item.numeral ?? ''} ${item.nombre} ${item.descripcion ?? ''}`.toLocaleLowerCase('es');
+		return (!q || texto.includes(q)) && (!filtroElemento || item.elemento === filtroElemento) && (!filtroNorma || item.normas?.some((rel: any) => rel.norma_codigo === filtroNorma)) && (!filtroRequisito || estadoRequisito(item.id) === filtroRequisito);
+	}));
+	const evidenciasFiltradas = $derived(evidencias.filter((item) => (filtroEvidencia === 'TODAS' || item.estado === filtroEvidencia) && (!qHistorial || `${item.actividad} ${item.descripcion ?? ''}`.toLocaleLowerCase('es').includes(qHistorial.toLocaleLowerCase('es'))) && (!sedeFiltro || item.sedes?.some((s: any) => s.sede_id === sedeFiltro))));
+	const indicadoresFiltrados = $derived(indicadores.filter((item) => (!qIndicador || `${item.codigo} ${item.programa} ${item.nombre}`.toLocaleLowerCase('es').includes(qIndicador.toLocaleLowerCase('es'))) && (!programaIndicador || item.programa === programaIndicador) && (!frecuenciaIndicador || (item.frecuencia || item.periodicidad) === frecuenciaIndicador)));
+	const asignacionesFiltradas = $derived(asignaciones.filter((item) => filtroAsignacion === 'TODAS' || item.destinatarios?.some((recipient: any) => recipient.seguimientos?.some((s: any) => s.estado === filtroAsignacion))));
+	const actividadesFiltradas = $derived(cronograma.filter((item) => filtroActividad === 'TODAS' || item.estado === filtroActividad).filter((item) => !sedeFiltro || item.sedes?.some((s: any) => s.sede_id === sedeFiltro)));
+	const requisitosCumplen = $derived(requisitos.filter((item) => estadoRequisito(item.id) === 'CUMPLE').length);
+	const evidenciasVigencia = $derived(evidencias.length);
+	const cobertura = $derived(requisitos.length ? Math.round((requisitos.filter((item) => ['CUMPLE', 'PARCIAL'].includes(estadoRequisito(item.id))).length / requisitos.length) * 100) : 0);
+	const requisitosSinEvidencia = $derived(requisitos.filter((item) => estadoRequisito(item.id) === 'SIN_EVIDENCIA'));
+	const ultimasEvidencias = $derived([...evidencias].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, 8));
+	const indicadoresPendientes = $derived(indicadores.filter((item) => !item.valores?.some((valor: any) => valor.mes === mes)).length);
+	const actividadesPorVencer = $derived(cronograma.filter((item) => !['EJECUTADA', 'CANCELADA'].includes(item.estado) && new Date(item.fecha_programada) < new Date(`${fechaHoy()}T00:00:00`)).length);
+
+	function estadoRequisito(id: string) {
+		const links = evidencias.flatMap((e) => e.requisitos ?? []).filter((link: any) => link.requisito_id === id);
+		if (!links.length) return 'SIN_EVIDENCIA';
+		if (links.some((link: any) => link.veredicto === 'REQUIERE_AJUSTE')) return 'REQUIERE_AJUSTE';
+		if (links.some((link: any) => link.veredicto === 'POR_REVISAR')) return 'POR_REVISAR';
+		if (links.every((link: any) => ['CUMPLE', 'NO_APLICA'].includes(link.veredicto))) return links.every((link: any) => link.veredicto === 'NO_APLICA') ? 'NO_APLICA' : 'CUMPLE';
+		return 'PARCIAL';
+	}
+	function nombreEstado(value: string) { return resultados.find((item) => item.value === value)?.label ?? value.replaceAll('_', ' '); }
+	function initDrafts(data = indicadores) {
+		const next: Record<string, any> = {};
+		for (const item of data) {
+			const valor = item.valores?.find((entry: any) => entry.mes === mes);
+			next[item.codigo] = { numerador: valor?.numerador == null ? '' : String(valor.numerador), denominador: valor?.denominador == null ? '' : String(valor.denominador), estado: valor?.estado ?? 'PENDIENTE', observacion: valor?.observacion ?? '', evidencia_ids: (valor?.evidencias ?? []).map((e: any) => e.evidencia_id) };
+		}
+		draftIndicadores = next;
+	}
+	function initAnalysis(data: any) {
+		const next: Record<string, any> = {};
+		for (const item of data.analisis ?? []) next[item.requisito_id ?? 'general'] = { aplicabilidad: item.aplicabilidad, justificacion: item.justificacion ?? '', observacion: item.observacion ?? '', normas: item.normas?.map((n: any) => n.norma_codigo) ?? [] };
+		for (const item of data.requisitos_sin_analisis ?? []) next[item.id] = { aplicabilidad: 'PENDIENTE', justificacion: '', observacion: '', normas: [] };
+		analysisDrafts = next;
+	}
+	function initFollowups(items = asignaciones) {
+		const next: Record<string, any> = {};
+		for (const assignment of items) for (const recipient of assignment.destinatarios ?? []) for (const followup of recipient.seguimientos ?? []) next[followup.id] = { estado: followup.estado, observacion: followup.observacion ?? '' };
+		followupDrafts = next;
+	}
+	function initActivityDrafts(items = cronograma) {
+		const next: Record<string, any> = {};
+		for (const item of items) next[item.id] = { estado: item.estado, nueva_fecha: item.nueva_fecha ? String(item.nueva_fecha).slice(0, 10) : '', fecha_ejecucion: item.fecha_ejecucion ? String(item.fecha_ejecucion).slice(0, 10) : fechaHoy(), observacion: item.observacion ?? '' };
+		activityDrafts = next;
+	}
 
 	async function cargar() {
 		cargando = true;
 		error = '';
 		try {
-			const [perfilData, requisitosData, evidenciasData, indicadoresData, agendaData, responsablesData, ocurrenciasData, historialData] = await Promise.all([
-				hseqApi.generalidades(), hseqApi.requisitos(), hseqApi.evidencias(vigencia),
-				hseqApi.indicadores(vigencia), hseqApi.cronograma(vigencia), hseqApi.responsables(), hseqApi.ocurrenciasPlan(vigencia), hseqApi.auditoria(vigencia)
+			const [profile, sites, reqs, evidence, metrics, agenda, assign, people, standards, analysis, log] = await Promise.all([
+				hseqApi.generalidades(), hseqApi.sedes(), hseqApi.requisitos({ incluirInactivos: false }), hseqApi.evidencias(vigencia),
+				hseqApi.indicadores(vigencia), hseqApi.cronograma(vigencia), hseqApi.asignaciones(vigencia), hseqApi.responsables(),
+				hseqApi.normas(), hseqApi.analisisNormativo(vigencia), hseqApi.auditoria(vigencia)
 			]);
-			perfil = { ...perfil, ...(perfilData?.datos ?? {}) };
-			requisitos = requisitosData;
-			evidencias = evidenciasData;
-			indicadores = indicadoresData;
-			cronograma = agendaData;
-			responsables = responsablesData;
-			ocurrenciasPlan = ocurrenciasData;
-			historial = historialData;
-			prepararBorradores(indicadoresData);
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'No se pudo cargar el centro HSEQ.';
-		} finally {
-			cargando = false;
-		}
+			perfil = { ...perfilInicial, ...(profile?.datos ?? {}) };
+			sedes = sites; requisitos = reqs; evidencias = evidence; indicadores = metrics; cronograma = agenda; asignaciones = assign;
+			responsables = people; normas = standards; analisis = analysis.analisis; requisitosSinAnalisis = analysis.requisitos_sin_analisis; auditoria = log;
+			initDrafts(metrics); initAnalysis(analysis); initFollowups(assign); initActivityDrafts(agenda);
+		} catch (cause) { error = cause instanceof Error ? cause.message : 'No se pudo cargar el Centro de evidencias.'; }
+		finally { cargando = false; }
 	}
 
-	function prepararBorradores(data = indicadores) {
-		const siguientes: typeof drafts = {};
-		for (const item of data) {
-			const valor = item.valores?.find((entry: any) => entry.mes === mes);
-			siguientes[item.codigo] = {
-				numerador: valor?.numerador == null ? '' : String(valor.numerador),
-				denominador: valor?.denominador == null ? '' : String(valor.denominador),
-				observacion: valor?.observacion ?? '', estado: valor?.estado ?? 'REGISTRADO',
-				evidencia_ids: (valor?.evidencias ?? []).map((link: any) => link.evidencia_id)
-			};
-		}
-		drafts = siguientes;
+	onMount(() => {
+		const requested = page.url.searchParams.get('tab') as TabId | null;
+		if (requested && tabs.some((item) => item.id === requested)) tab = requested;
+		void cargar();
+	});
+	$effect(() => {
+		const requested = page.url.searchParams.get('tab') as TabId | null;
+		if (requested && tabs.some((item) => item.id === requested) && requested !== tab) tab = requested;
+	});
+	async function abrirTab(next: TabId) {
+		tab = next;
+		const url = new URL(page.url);
+		url.searchParams.set('tab', next);
+		await goto(url, { replaceState: true, keepFocus: true, noScroll: true });
 	}
-
-	onMount(() => { void cargar(); });
+	async function cambiarVigencia() {
+		formAsignacion.vigencia = vigencia;
+		await cargar();
+	}
+	function cambiarMes() { initDrafts(); }
+	function escogerSede(event: Event, target: 'evidencia' | 'actividad' | 'destinatario', index = 0) {
+		const values = Array.from((event.currentTarget as HTMLSelectElement).selectedOptions, (option) => option.value);
+		if (target === 'evidencia') sedesEv = values;
+		else if (target === 'actividad') sedesAct = values;
+		else recipients[index].sede_ids = values;
+	}
+	function escogerReq(event: Event) {
+		requisitosEv = Array.from((event.currentTarget as HTMLSelectElement).selectedOptions, (option) => option.value);
+		itemsEv = Object.fromEntries(requisitosEv.map((id) => [id, itemsEv[id] ?? []]));
+	}
+	function escogerItems(reqId: string, event: Event) {
+		itemsEv[reqId] = Array.from((event.currentTarget as HTMLSelectElement).selectedOptions, (option) => option.value);
+	}
+	function seleccionarArchivos(event: Event) { archivosEv = Array.from((event.currentTarget as HTMLInputElement).files ?? []); }
+	function keyArchivo(file: File) { return clabeArchivo(file); }
+	function requisitosDeProceso(elemento: string) { return requisitos.filter((item) => item.elemento === elemento); }
+	function resumenNorma(code: string) { return normas.find((item) => item.codigo === code)?.nombre ?? code; }
 
 	async function guardarPerfil() {
 		guardando = true;
-		try { await hseqApi.guardarGeneralidades(perfil); toast.success('Generalidades guardadas.'); }
-		catch (cause) { toast.error(cause instanceof Error ? cause.message : 'No se pudo guardar el perfil.'); }
+		try { await hseqApi.guardarGeneralidades(perfil); await cargar(); toast.success('Generalidades guardadas.'); }
+		catch (cause) { toast.error(cause instanceof Error ? cause.message : 'No se pudo guardar la ficha.'); }
 		finally { guardando = false; }
 	}
-
-	async function crearRequisito() {
-		if (!formRequisito.nombre.trim()) return;
+	async function guardarSede() {
+		if (!formSede.nombre.trim()) return;
+		try { await hseqApi.crearSede(formSede); formSede = { nombre: '', ciudad: '', departamento: '', direccion: '' }; sedes = await hseqApi.sedes(); toast.success('Sede agregada.'); }
+		catch (cause) { toast.error(cause instanceof Error ? cause.message : 'No se pudo crear la sede.'); }
+	}
+	async function guardarRequisito() {
+		if (!formReq.nombre.trim()) return;
 		guardando = true;
 		try {
-			await hseqApi.crearRequisito({ ...formRequisito, evidencias_esperadas: [] });
-			formRequisito = { nombre: '', numeral: '', elemento: '', descripcion: '', frecuencia: '' };
-			requisitos = await hseqApi.requisitos();
-			toast.success('Requisito agregado al catálogo de esta empresa.');
-		} catch (cause) { toast.error(cause instanceof Error ? cause.message : 'No se pudo crear el requisito.'); }
+			await hseqApi.crearRequisito({ ...formReq, normas: parseNormas(formReq.normas), items: formReq.items.split('\n').map((nombre) => nombre.trim()).filter(Boolean).map((nombre) => ({ nombre, tipo_evidencia: formReq.tipo_evidencia })) });
+			formReq = { codigo: '', elemento: '', numeral: '', nombre: '', descripcion: '', tipo_evidencia: '', frecuencia: '', normas: '', items: '' };
+			requisitos = await hseqApi.requisitos(); toast.success('Requisito añadido al catálogo de esta empresa.');
+		} catch (cause) { toast.error(cause instanceof Error ? cause.message : 'No se pudo agregar el requisito.'); }
 		finally { guardando = false; }
 	}
-
-	async function crearEvidencia() {
-		if (!formEvidencia.actividad.trim()) return;
-		const archivoGrande = archivosSeleccionados.find((file) => file.size > 50 * 1024 * 1024);
-		if (archivoGrande) { toast.error(`${archivoGrande.name}: el límite es 50 MB por archivo.`); return; }
+	function parseNormas(text: string) { return Object.fromEntries(text.split(',').map((part) => part.trim().split(':')).filter(([key, value]) => key && value).map(([key, value]) => [key.trim(), value.trim()])); }
+	async function cargarEvidencia() {
+		if (!formEv.actividad.trim()) return;
+		const grande = archivosEv.find((file) => file.size > 50 * 1024 * 1024);
+		if (grande) { toast.error(`${grande.name}: el límite es 50 MB.`); return; }
 		guardando = true;
 		try {
-			const evidencia = await hseqApi.crearEvidencia({ ...formEvidencia, vigencia, requisito_ids: requisitosElegidos });
-			const fallidos: string[] = [];
-			for (const file of archivosSeleccionados) { try { await hseqApi.subirArchivo(evidencia.id, file); } catch { fallidos.push(file.name); } }
-			formEvidencia = { actividad: '', fecha_ejecucion: fechaHoyBogota(), sede: '', responsable: '', codigo_formato: '', descripcion: '', ocurrencia_id: '' };
-			requisitosElegidos = [];
-			archivosSeleccionados = [];
-			if (inputArchivos) inputArchivos.value = '';
-			evidencias = await hseqApi.evidencias(vigencia);
-			if (fallidos.length) toast.error(`La ficha quedó guardada; no se cargaron: ${fallidos.join(', ')}. Usa “Agregar archivo” para reintentar.`);
-			else toast.success('Evidencia guardada y archivos verificados.');
-		} catch (cause) {
-			toast.error(cause instanceof Error ? cause.message : 'No se pudo guardar la evidencia.');
-			evidencias = await hseqApi.evidencias(vigencia).catch(() => evidencias);
-		} finally { guardando = false; }
+			const evidence = await hseqApi.crearEvidencia({ ...formEv, vigencia, sede_ids: sedesEv, vinculos: requisitosEv.map((requisito_id) => ({ requisito_id, item_ids: itemsEv[requisito_id] ?? [] })) });
+			const failed: string[] = [];
+			for (const file of archivosEv) { try { await hseqApi.subirArchivo(evidence.id, file, archivoUbicacion[keyArchivo(file)] || formEv.ubicacion); } catch { failed.push(file.name); } }
+			formEv = { actividad: '', fecha_ejecucion: '', tipo_evidencia: '', responsable: '', codigo_formato: '', descripcion: '', ubicacion: '' };
+			requisitosEv = []; itemsEv = {}; sedesEv = []; archivosEv = []; archivoUbicacion = {};
+			evidencias = await hseqApi.evidencias(vigencia); requisitos = await hseqApi.requisitos();
+			if (failed.length) toast.error(`La ficha quedó guardada. No se cargaron: ${failed.join(', ')}.`); else toast.success('Evidencia guardada y verificada.');
+		} catch (cause) { toast.error(cause instanceof Error ? cause.message : 'No se pudo guardar la evidencia.'); }
+		finally { guardando = false; }
 	}
-
-	async function anexarArchivos(evidenciaId: string, event: Event) {
-		const input = event.currentTarget as HTMLInputElement;
-		const archivos = Array.from(input.files ?? []);
-		const grande = archivos.find((file) => file.size > 50 * 1024 * 1024);
-		if (grande) { toast.error(`${grande.name}: el límite es 50 MB por archivo.`); input.value = ''; return; }
-		if (!archivos.length) return;
-		guardando = true;
-		const fallidos: string[] = [];
-		try {
-			for (const file of archivos) { try { await hseqApi.subirArchivo(evidenciaId, file); } catch { fallidos.push(file.name); } }
-			evidencias = await hseqApi.evidencias(vigencia);
-			if (fallidos.length) toast.error(`No se cargaron: ${fallidos.join(', ')}.`);
-			else toast.success('Archivos adjuntos y verificados.');
-		} finally { input.value = ''; guardando = false; }
+	async function guardarVeredicto(evidence: any, link: any) {
+		try { await hseqApi.revisarVinculo(evidence.id, link.id, link.veredicto, link.observacion ?? ''); evidencias = await hseqApi.evidencias(vigencia); toast.success('Veredicto guardado para el ítem.'); }
+		catch (cause) { toast.error(cause instanceof Error ? cause.message : 'No se pudo guardar la revisión.'); }
 	}
-
-	async function revisar(item: any, estado: 'APROBADA' | 'REQUIERE_AJUSTE') {
-		try {
-			await hseqApi.revisarEvidencia(item.id, estado, revision[item.id] ?? '');
-			evidencias = await hseqApi.evidencias(vigencia);
-			toast.success(estado === 'APROBADA' ? 'Evidencia aprobada.' : 'Se registró el ajuste solicitado.');
-		} catch (cause) { toast.error(cause instanceof Error ? cause.message : 'No se pudo revisar la evidencia.'); }
-	}
-
 	async function guardarIndicador(item: any) {
-		const draft = drafts[item.codigo];
-		if (!draft) return;
-		try {
-			await hseqApi.guardarValor(item.codigo, vigencia, mes, { ...draft, numerador: draft.numerador, denominador: draft.denominador });
-			indicadores = await hseqApi.indicadores(vigencia);
-			prepararBorradores();
-			toast.success('Valor mensual guardado.');
-		} catch (cause) { toast.error(cause instanceof Error ? cause.message : 'No se pudo guardar el indicador.'); }
+		const draft = draftIndicadores[item.codigo]; if (!draft) return;
+		try { await hseqApi.guardarValor(item.codigo, vigencia, mes, draft); indicadores = await hseqApi.indicadores(vigencia); initDrafts(); toast.success(`Indicador actualizado · ${mesNombre(mes)}.`); }
+		catch (cause) { toast.error(cause instanceof Error ? cause.message : 'No se pudo guardar el indicador.'); }
 	}
-
-	async function crearActividad() {
-		if (!formActividad.actividad.trim()) return;
+	function addRecipient() { recipients = [...recipients, { tipo: 'ADMIN', id: '', nombre: '', sede_ids: [] }]; }
+	function removeRecipient(index: number) { recipients = recipients.filter((_, i) => i !== index); }
+	function recipientChanged(index: number) {
+		const recipient = recipients[index];
+		const person = recipient.tipo === 'ADMIN' ? responsables.usuarios.find((u) => u.id === recipient.id) : responsables.conductores.find((u) => u.id === recipient.id);
+		recipients[index] = { ...recipient, nombre: person ? (recipient.tipo === 'ADMIN' ? person.nombre : `${person.nombre} ${person.apellido ?? ''}`.trim()) : '' };
+	}
+	function toggleMonth(month: number) { monthAssignment = monthAssignment.includes(month) ? monthAssignment.filter((item) => item !== month) : [...monthAssignment, month].sort((a, b) => a - b); }
+	function setSemester(semester: 1 | 2) { monthAssignment = semester === 1 ? [1, 2, 3, 4, 5, 6] : [7, 8, 9, 10, 11, 12]; }
+	async function guardarAsignacion() {
+		const assigned = recipients.filter((item) => item.id);
+		if (!formAsignacion.actividad.trim() || !formAsignacion.documento.trim() || !assigned.length) { toast.error('Completa la actividad, el documento solicitado y al menos una persona.'); return; }
 		guardando = true;
 		try {
-			const asignaciones = formActividad.responsable_usuario_id ? [{ destinatario_tipo: 'ADMIN', destinatario_id: formActividad.responsable_usuario_id, rol: 'RESPONSABLE' }] : [];
-			await hseqApi.crearActividad({ ...formActividad, responsable: formActividad.responsable || responsables.usuarios.find((u) => u.id === formActividad.responsable_usuario_id)?.nombre || '', asignaciones });
-			formActividad = { ...formActividad, actividad: '', responsable: '', fecha_programada: fechaHoyBogota() };
-			cronograma = await hseqApi.cronograma(vigencia);
-			toast.success('Actividad programada. Se notificó al responsable seleccionado.');
+			await hseqApi.crearAsignacion({ ...formAsignacion, vigencia, meses: monthAssignment, destinatarios: assigned });
+			asignaciones = await hseqApi.asignaciones(vigencia); initFollowups();
+			formAsignacion = { requisito_id: '', cronograma_id: '', actividad: '', documento: '', codigo_formato: '', vigencia, fecha_limite: '', medio_entrega: 'CORREO', instrucciones: '', solicitante: '' };
+			recipients = [{ tipo: 'ADMIN', id: '', nombre: '', sede_ids: [] }]; toast.success('Asignación guardada. Usa los enlaces de envío manual para correo o WhatsApp.');
+		} catch (cause) { toast.error(cause instanceof Error ? cause.message : 'No se pudo crear la asignación.'); }
+		finally { guardando = false; }
+	}
+	async function guardarSeguimiento(assignment: any, recipient: any, item: any) {
+		try { await hseqApi.actualizarSeguimiento(assignment.id, item.id, followupDrafts[item.id]); asignaciones = await hseqApi.asignaciones(vigencia); initFollowups(); toast.success('Seguimiento actualizado.'); }
+		catch (cause) { toast.error(cause instanceof Error ? cause.message : 'No se pudo actualizar el seguimiento.'); }
+	}
+	async function crearActividad() {
+		if (!formAct.actividad.trim() || !formAct.fecha_programada) return;
+		guardando = true;
+		try {
+			const users = formAct.responsable_usuario_id ? [{ destinatario_tipo: 'ADMIN', destinatario_id: formAct.responsable_usuario_id, rol: 'RESPONSABLE' }] : [];
+			await hseqApi.crearActividad({ ...formAct, sede_ids: sedesAct, asignaciones: users });
+			cronograma = await hseqApi.cronograma(vigencia); initActivityDrafts();
+			formAct = { actividad: '', requisito_id: '', programa: '', fecha_programada: '', periodicidad: 'UNICA', repetir_hasta: '', responsable_usuario_id: '', responsable: '', observacion: '' };
+			sedesAct = []; toast.success('Actividad programada.');
 		} catch (cause) { toast.error(cause instanceof Error ? cause.message : 'No se pudo programar la actividad.'); }
 		finally { guardando = false; }
 	}
-
-	async function completarActividad(item: any) {
-		try { await hseqApi.actualizarActividad(item.id, { estado: 'EJECUTADA' }); cronograma = await hseqApi.cronograma(vigencia); toast.success('Actividad marcada como ejecutada.'); }
+	async function actualizarActividad(item: any) {
+		try { await hseqApi.actualizarActividad(item.id, activityDrafts[item.id]); cronograma = await hseqApi.cronograma(vigencia); initActivityDrafts(); toast.success('Gestión de actividad guardada.'); }
 		catch (cause) { toast.error(cause instanceof Error ? cause.message : 'No se pudo actualizar la actividad.'); }
 	}
-
-	function seleccionarRequisitos(event: Event) {
-		requisitosElegidos = Array.from((event.currentTarget as HTMLSelectElement).selectedOptions, (option) => option.value);
+	async function guardarAnalisis(reqId: string) {
+		try { await hseqApi.guardarAnalisis(reqId, { ...analysisDrafts[reqId], vigencia }); const response = await hseqApi.analisisNormativo(vigencia); analisis = response.analisis; requisitosSinAnalisis = response.requisitos_sin_analisis; initAnalysis(response); toast.success('Análisis de aplicabilidad guardado.'); }
+		catch (cause) { toast.error(cause instanceof Error ? cause.message : 'No se pudo guardar el análisis.'); }
 	}
-	function seleccionarEvidencias(draft: { evidencia_ids: string[] }, event: Event) {
-		draft.evidencia_ids = Array.from((event.currentTarget as HTMLSelectElement).selectedOptions, (option) => option.value);
+	async function crearNorma() {
+		if (!formNorma.nombre.trim()) return;
+		try { await hseqApi.crearNorma(formNorma); normas = await hseqApi.normas(); formNorma = { codigo: '', nombre: '', entidad_emisora: '', tipo: '', fecha_expedicion: '', descripcion: '', texto: '' }; toast.success('Norma agregada al catálogo.'); }
+		catch (cause) { toast.error(cause instanceof Error ? cause.message : 'No se pudo guardar la norma.'); }
 	}
-	function seleccionarArchivos(event: Event) {
-		archivosSeleccionados = Array.from((event.currentTarget as HTMLInputElement).files ?? []);
+	function downloadCsv(filename: string, rows: unknown[][]) {
+		const csv = rows.map((row) => row.map((cell) => `"${String(cell ?? '').replaceAll('"', '""')}"`).join(',')).join('\r\n');
+		const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' })); link.download = filename; link.click(); URL.revokeObjectURL(link.href);
 	}
-	function mensajeSeguimiento(item: any) {
-		return `Hola, comparto seguimiento a la actividad HSEQ/PESV “${item.actividad}”, programada para ${fechaHumana(item.fecha_programada)}. ¿Me confirmas su estado?`;
-	}
-
-	async function abrirSoporteAnterior(id: string) {
-		try { await hseqApi.descargarSoporteAnterior(id); }
-		catch (cause) { toast.error(cause instanceof Error ? cause.message : 'No se pudo abrir el soporte anterior.'); }
+	function exportarHistorial() { downloadCsv(`centro-evidencias-${vigencia}.csv`, [['Fecha', 'Actividad', 'Responsable', 'Estado', 'Requisitos', 'Archivos'], ...evidenciasFiltradas.map((item) => [fechaHumana(item.fecha_ejecucion ?? item.created_at), item.actividad, item.responsable, item.estado, item.requisitos?.map((link: any) => link.requisito?.codigo).join(' | '), item.archivos?.map((file: any) => file.nombre_archivo).join(' | ')])]); }
+	function exportarMatriz() { downloadCsv(`matriz-requisitos-${vigencia}.csv`, [['Elemento', 'Código', 'Numeral', 'Requisito', 'Estado', 'Evidencias'], ...requisitos.map((item) => [item.elemento, item.codigo, item.numeral, item.nombre, nombreEstado(estadoRequisito(item.id)), evidencias.flatMap((ev) => ev.requisitos ?? []).filter((link: any) => link.requisito_id === item.id).length])]); }
+	function exportarIndicadores() { downloadCsv(`indicadores-${vigencia}.csv`, [['Código', 'Programa', 'Indicador', ...periodos], ...indicadores.map((item) => [item.codigo, item.programa, item.nombre, ...periodos.map((_, i) => { const value = item.valores?.find((record: any) => record.mes === i + 1); return value?.estado === 'NO_APLICA' ? 'No aplica' : value ? `${value.numerador ?? ''}/${value.denominador ?? ''}` : '' })])]); }
+	function exportarCronograma() { downloadCsv(`cronograma-${vigencia}.csv`, [['Fecha', 'Actividad', 'Programa', 'Requisito', 'Responsable', 'Sede', 'Periodicidad', 'Estado'], ...cronograma.map((item) => [fechaHumana(item.fecha_programada), item.actividad, item.programa, item.requisito?.codigo, item.responsable, item.sedes?.map((s: any) => s.sede?.nombre).join(' / ') || item.sede, item.periodicidad, item.estado])]); }
+	function exportarRespaldo() { const payload = { version: 1, fecha: new Date().toISOString(), vigencia, perfil, sedes, requisitos, evidencias, indicadores, cronograma, asignaciones, normas, analisis }; const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })); link.download = `respaldo-centro-evidencias-${vigencia}.json`; link.click(); URL.revokeObjectURL(link.href); }
+	function mensaje(item: any, recipient: any) { return `Hola ${recipient.destinatario_nombre || ''}, comparto la asignación “${item.actividad}”: ${item.documento}. Vigencia ${item.vigencia}${item.fecha_limite ? ` · entrega antes de ${fechaHumana(item.fecha_limite)}` : ''}.`; }
+	function correoManual(item: any, recipient: any) { return `mailto:?subject=${encodeURIComponent(`Evidencia solicitada: ${item.documento}`)}&body=${encodeURIComponent(mensaje(item, recipient))}`; }
+	function whatsappManual(item: any, recipient: any) { const person = responsables.usuarios.find((u) => u.id === recipient.destinatario_id) ?? responsables.conductores.find((u) => u.id === recipient.destinatario_id); const phone = String(person?.telefono ?? '').replace(/\D/g, ''); return `https://wa.me/${phone}?text=${encodeURIComponent(mensaje(item, recipient))}`; }
+	function promptAnalisis() { return `Analiza la aplicabilidad normativa para la empresa con base únicamente en el catálogo de requisitos y los datos de generalidades guardados en el sistema. Devuelve JSON con filas {"requisito_id":"...","aplicabilidad":"APLICA|NO_APLICA|EN_REVISION|PENDIENTE","normas":["codigo"],"justificacion":"..."}. Vigencia: ${vigencia}. No inventes normas ni datos.`; }
+	async function copiarPrompt() { try { await navigator.clipboard.writeText(promptAnalisis()); toast.success('Instrucción copiada.'); } catch { analysisPaste = promptAnalisis(); } }
+	async function importarAnalisis() {
+		try { const parsed = JSON.parse(analysisPaste); const rows = Array.isArray(parsed) ? parsed : parsed.resultados; if (!Array.isArray(rows)) throw new Error('El JSON debe ser una lista de resultados.'); for (const row of rows) await hseqApi.guardarAnalisis(String(row.requisito_id ?? 'general'), { ...row, vigencia }); const data = await hseqApi.analisisNormativo(vigencia); analisis = data.analisis; requisitosSinAnalisis = data.requisitos_sin_analisis; initAnalysis(data); toast.success(`${rows.length} filas importadas.`); } catch (cause) { toast.error(cause instanceof Error ? cause.message : 'El resultado no es JSON válido.'); }
 	}
 </script>
 
-<svelte:head><title>Centro HSEQ / PESV</title></svelte:head>
+<svelte:head><title>Centro de evidencias HSEQ/PESV</title><meta name="description" content="Requisitos, evidencias, indicadores y seguimiento del sistema integrado." /></svelte:head>
 
-<main class="hseq-workspace">
-	<header class="hero">
-		<div class="hero-mark"><ShieldCheck size={22} /></div>
-		<div class="hero-copy">
-			<p class="eyebrow">SISTEMA INTEGRADO · HSEQ / PESV</p>
-			<h1>Centro de evidencias</h1>
-			<p>Organiza requisitos, soportes, indicadores y actividades para el ciclo {vigencia}.</p>
-		</div>
-		<div class="year-control"><label for="year">Vigencia</label><input id="year" type="number" min="2000" max="2200" bind:value={vigencia} onchange={() => cargar()} /></div>
+<div class="evidence-center">
+	<header class="topbar">
+		<div class="brand-mark"><ShieldCheck size={21} /></div>
+		<div class="heading"><div class="eyebrow">SISTEMA INTEGRADO · HSEQ / PESV</div><h1>Centro de evidencias</h1><p>Requisitos, soportes e indicadores de la empresa</p></div>
+		<div class="global-controls"><label>Vigencia<input type="number" min="2000" max="2200" bind:value={vigencia} onchange={cambiarVigencia} /></label><label>Sede<select bind:value={sedeFiltro}><option value="">Todas</option>{#each sedes as sede (sede.id)}<option value={sede.id}>{sede.nombre}</option>{/each}</select></label><button class="icon-button" title="Actualizar" onclick={cargar}>↻</button></div>
 	</header>
-
-	<nav class="section-nav" aria-label="Secciones HSEQ">
-		{#each sections as item (item.id)}
-			<button class:active={section === item.id} onclick={() => section = item.id}><item.icon size={16} />{item.label}</button>
-		{/each}
+	<nav class="tabs" aria-label="Vistas del Centro de evidencias">
+		{#each tabs as item (item.id)}<button class:active={tab === item.id} onclick={() => abrirTab(item.id)}><item.icon size={16} strokeWidth={1.8} />{item.label}</button>{/each}
 	</nav>
-
-	{#if cargando}
-		<div class="loading"><span class="spinner"></span>Cargando el centro HSEQ…</div>
-	{:else if error}
-		<div class="notice error"><strong>No se pudo cargar el espacio.</strong><span>{error}</span><button class="button secondary" onclick={() => cargar()}>Reintentar</button></div>
+	{#if cargando}<div class="loading"><span class="spinner"></span>Cargando información del centro…</div>
+	{:else if error}<section class="panel error-panel"><strong>No se pudo cargar el centro.</strong><p>{error}</p><button class="button primary" onclick={cargar}>Reintentar</button></section>
 	{:else}
-		{#if section === 'generalidades'}
-			<section class="intro-row"><div><p class="eyebrow">PERFIL DE LA EMPRESA</p><h2>Generalidades</h2><p>Completa los datos base que contextualizan el sistema HSEQ/PESV de esta empresa.</p></div><span class="private-pill"><ShieldCheck size={15} /> Datos separados por empresa</span></section>
-			<section class="card form-grid">
-				<label>Empresa<input bind:value={perfil.empresa} placeholder="Razón social" /></label>
-				<label>NIT<input bind:value={perfil.nit} placeholder="Sin puntos ni dígito de verificación" /></label>
-				<label>Representante legal<input bind:value={perfil.representante_legal} /></label>
-				<label>Responsable HSEQ/PESV<input bind:value={perfil.responsable_hseq} /></label>
-				<label>Sede principal<input bind:value={perfil.sede_principal} /></label>
-				<label>Dirección<input bind:value={perfil.direccion} /></label>
-				<label>Ciudad<input bind:value={perfil.ciudad} /></label>
-				<label>Correo de contacto<input type="email" bind:value={perfil.correo_contacto} /></label>
-				<label>Teléfono de contacto<input type="tel" bind:value={perfil.telefono_contacto} /></label>
-				<div class="form-actions"><button class="button primary" disabled={guardando} onclick={guardarPerfil}>{guardando ? 'Guardando…' : 'Guardar generalidades'}</button><span>Los cambios quedan registrados en la bitácora.</span></div>
-			</section>
-			<div class="note"><strong>Separación de información</strong><p>Los requisitos y las fichas de indicadores son un catálogo común. Los datos de la empresa, sus registros y sus archivos privados se guardan en la instalación correspondiente.</p></div>
-		{:else if section === 'requisitos'}
-			<section class="intro-row"><div><p class="eyebrow">CATÁLOGO NORMATIVO</p><h2>Requisitos</h2><p>{requisitos.length} requisitos cargados para relacionarlos con evidencias.</p></div><div class="search-box"><Search size={16} /><input aria-label="Buscar requisito" bind:value={busquedaRequisitos} placeholder="Buscar código o requisito" /></div></section>
-			<section class="card catalog-list">
-				{#each requisitosFiltrados as item (item.codigo)}
-					<article class="catalog-row"><div class="catalog-index"><span>{item.elemento || 'HSEQ'}</span><strong>{item.numeral || item.codigo}</strong></div><div class="catalog-body"><h3>{item.nombre}</h3><p>{item.descripcion}</p><div class="tags">{#if item.frecuencia}<span>{item.frecuencia}</span>{/if}{#if item.personalizado}<span class="custom-tag">Propio de la empresa</span>{/if}{#each Object.entries(item.normas ?? {}) as [key, value]}<span>{key}: {value}</span>{/each}</div></div></article>
-				{:else}<p class="empty">No hay requisitos que coincidan con la búsqueda.</p>{/each}
-			</section>
-			<section class="card compact-form"><div><p class="eyebrow">AMPLIACIÓN LOCAL</p><h3>Agregar requisito propio</h3><p>Este requisito se añadirá solo al catálogo de esta empresa.</p></div><div class="form-grid"><label>Nombre<input bind:value={formRequisito.nombre} /></label><label>Numeral<input bind:value={formRequisito.numeral} /></label><label>Elemento<input bind:value={formRequisito.elemento} /></label><label>Frecuencia<input bind:value={formRequisito.frecuencia} placeholder="Anual, trimestral…" /></label><label class="wide">Descripción<textarea rows="3" bind:value={formRequisito.descripcion}></textarea></label><div class="form-actions"><button class="button primary" disabled={guardando || !formRequisito.nombre.trim()} onclick={crearRequisito}>Agregar requisito</button></div></div></section>
-		{:else if section === 'evidencias'}
-			<section class="intro-row"><div><p class="eyebrow">SOPORTES DOCUMENTALES</p><h2>Evidencias</h2><p>Archivos privados descargables, vinculados a requisitos y sujetos a revisión.</p></div><select aria-label="Filtrar evidencias" bind:value={filtroEstadoEvidencia}><option value="TODAS">Todos los estados</option><option value="CARGADA">Pendientes de revisión</option><option value="APROBADA">Aprobadas</option><option value="REQUIERE_AJUSTE">Requieren ajustes</option></select></section>
-			<section class="card compact-form"><div><p class="eyebrow">NUEVA EVIDENCIA · {vigencia}</p><h3>Registrar actividad y adjuntar soportes</h3><p>Se acepta cualquier formato de archivo, hasta 50 MB por archivo.</p></div><div class="form-grid"><label class="wide">Actividad o evidencia<input bind:value={formEvidencia.actividad} placeholder="Ej. Divulgación de la política HSEQ" /></label><label>Fecha de ejecución<input type="date" bind:value={formEvidencia.fecha_ejecucion} /></label><label>Sede<input bind:value={formEvidencia.sede} /></label><label>Responsable<input bind:value={formEvidencia.responsable} /></label><label>Código de formato<input bind:value={formEvidencia.codigo_formato} /></label><label class="wide">Descripción<textarea rows="2" bind:value={formEvidencia.descripcion}></textarea></label><label class="wide">Relacionar con ocurrencia del plan anual<select bind:value={formEvidencia.ocurrencia_id}><option value="">Sin relación con el plan anual</option>{#each ocurrenciasPlan as ocurrencia (ocurrencia.id)}<option value={ocurrencia.id}>{meses[ocurrencia.mes - 1]} · {ocurrencia.actividad.actividad}</option>{/each}</select><small>Los soportes anteriores del plan se conservan y siguen descargables debajo.</small></label><label class="wide">Requisitos relacionados<select multiple size="5" onchange={seleccionarRequisitos}>{#each requisitos as item (item.codigo)}<option value={item.id}>{item.codigo} · {item.nombre}</option>{/each}</select><small>Usa Ctrl/Cmd para elegir varios requisitos.</small></label><label class="wide upload-drop"><FilePlus2 size={18} /><span>Seleccionar archivos</span><input bind:this={inputArchivos} type="file" multiple onchange={seleccionarArchivos} /><small>Máximo 50 MB cada uno. No se genera vista previa.</small>{#if archivosSeleccionados.length}<span class="selected-files">{archivosSeleccionados.map((file) => `${file.name} (${bytesHumano(file.size)})`).join(' · ')}</span>{/if}</label><div class="form-actions"><button class="button primary" disabled={guardando || !formEvidencia.actividad.trim()} onclick={crearEvidencia}>{guardando ? 'Guardando y verificando…' : 'Guardar evidencia'}</button><span>Los archivos se cargan directamente al almacenamiento privado.</span></div></div></section>
-			{#if ocurrenciasPlan.some((ocurrencia) => ocurrencia.evidencias_anteriores?.length)}
-				<section class="card previous-evidence"><div><p class="eyebrow">HISTORIAL CONSERVADO</p><h3>Soportes del plan anual</h3><p>Los archivos cargados en el plan siguen en su almacenamiento original y se pueden descargar aquí.</p></div>
-					{#each ocurrenciasPlan.filter((ocurrencia) => ocurrencia.evidencias_anteriores?.length) as ocurrencia (ocurrencia.id)}
-						<div class="previous-group"><strong>{ocurrencia.actividad.actividad} · {fechaHumana(ocurrencia.fecha_vencimiento)}</strong>{#each ocurrencia.evidencias_anteriores as file (file.id)}<button class="history-file" onclick={() => abrirSoporteAnterior(file.id)}><FileCheck2 size={15} />{file.nombre_archivo}<small>{bytesHumano(file.tamano_bytes)}</small></button>{/each}</div>
-					{/each}
-				</section>
-			{/if}
-			<div class="evidence-list">
-				{#each evidenciasFiltradas as item (item.id)}
-					<article class="card evidence-card"><div class="evidence-top"><div><span class="status" class:approved={item.estado === 'APROBADA'} class:needs-fix={item.estado === 'REQUIERE_AJUSTE'}>{item.estado === 'APROBADA' ? 'Aprobada' : item.estado === 'REQUIERE_AJUSTE' ? 'Requiere ajustes' : 'Por revisar'}</span><h3>{item.actividad}</h3></div><time>{item.fecha_ejecucion ? fechaHumana(item.fecha_ejecucion) : fechaHumana(item.created_at)}</time></div><p>{item.descripcion || 'Sin descripción adicional.'}</p>{#if item.ocurrencia}<p class="linked-occurrence">Plan anual {item.ocurrencia.actividad.plan.anio} · {item.ocurrencia.actividad.actividad}</p>{/if}<div class="tags">{#each item.requisitos ?? [] as link (link.requisito_id)}<span>{link.requisito.codigo} · {link.requisito.nombre}</span>{/each}</div>{#if item.observacion_revision}<p class="review-note"><strong>Revisión:</strong> {item.observacion_revision}</p>{/if}<div class="file-list">{#each item.archivos ?? [] as file (file.id)}<div class="file-row"><span class="file-icon"><FileCheck2 size={16} /></span><div><strong>{file.nombre_archivo}</strong><small>{bytesHumano(file.tamano_bytes)} · {file.mime_type}</small></div><button class="text-button" onclick={() => hseqApi.descargarArchivo(file.id)}>Descargar</button></div>{/each}{#if !(item.archivos ?? []).length}<small>No hay archivos verificados adjuntos.</small>{/if}<label class="file-upload">Agregar archivo<input type="file" multiple aria-label="Adjuntar otro archivo a esta evidencia" onchange={(event) => anexarArchivos(item.id, event)} /></label></div>{#if item.estado !== 'APROBADA'}<div class="review-actions"><input bind:value={revision[item.id]} placeholder="Observación de revisión (opcional)" /><button class="button secondary" onclick={() => revisar(item, 'REQUIERE_AJUSTE')}>Solicitar ajuste</button><button class="button primary" onclick={() => revisar(item, 'APROBADA')}>Aprobar</button></div>{/if}</article>
-				{:else}<div class="card empty">Aún no hay evidencias registradas para {vigencia}.</div>{/each}
-			</div>
-		{:else if section === 'indicadores'}
-			<section class="intro-row"><div><p class="eyebrow">SEGUIMIENTO DEL DESEMPEÑO</p><h2>Indicadores</h2><p>Registra numerador y denominador por periodo, con estado independiente para “no aplica”.</p></div><div class="period-controls"><select aria-label="Mes del indicador" bind:value={mes} onchange={() => prepararBorradores()}>{#each meses as nombre, i}<option value={i + 1}>{nombre}</option>{/each}</select><div class="search-box"><Search size={16} /><input aria-label="Buscar indicador" bind:value={busquedaIndicadores} placeholder="Buscar indicador" /></div></div></section>
-			<section class="indicator-list">
-				{#each indicadoresFiltrados as item (item.codigo)}
-					{@const draft = drafts[item.codigo]}
-					<article class="card indicator-card">
-						<div class="indicator-heading"><span class="indicator-code">{item.codigo}</span><span class="indicator-program">{item.programa}</span></div>
-						<h3>{item.nombre}</h3>
-						<div class="indicator-meta"><span>Frecuencia: {item.frecuencia || item.periodicidad || 'Sin definir'}</span><span>Meta: {item.meta ?? 'Sin meta'} {item.unidad ?? ''}</span><span>{item.direccion === 'down' ? 'Meta descendente' : 'Meta ascendente'}</span></div>
-						<div class="month-chips">{#each item.valores ?? [] as valor (valor.id)}<span>{meses[valor.mes - 1]}: {valor.estado === 'NO_APLICA' ? 'No aplica' : `${valor.numerador ?? '—'} / ${valor.denominador ?? '—'}`}</span>{/each}{#if !(item.valores ?? []).length}<small>Sin registros mensuales en {vigencia}.</small>{/if}</div>
-						{#if draft}<div class="indicator-fields"><label>Numerador<input type="number" step="any" bind:value={draft.numerador} /></label><label>Denominador<input type="number" step="any" bind:value={draft.denominador} /></label><label>Estado<select bind:value={draft.estado}><option value="REGISTRADO">Registrado</option><option value="NO_APLICA">No aplica</option><option value="PENDIENTE">Pendiente</option></select></label><label class="wide">Observación<input bind:value={draft.observacion} /></label><label class="wide">Evidencias relacionadas<select multiple size="3" onchange={(event) => seleccionarEvidencias(draft, event)}>{#each evidencias as evidencia (evidencia.id)}<option value={evidencia.id} selected={draft.evidencia_ids.includes(evidencia.id)}>{evidencia.actividad}</option>{/each}</select><small>Ctrl/Cmd permite relacionar varias evidencias aprobadas o pendientes.</small></label><button class="button primary" onclick={() => guardarIndicador(item)}>Guardar {meses[mes - 1]}</button></div>{/if}
-					</article>
-				{:else}<div class="card empty">No hay indicadores que coincidan.</div>{/each}
-			</section>
+		{#if tab === 'generalidades'}
+			<section class="view-heading"><div><div class="eyebrow">CONTEXTO ORGANIZACIONAL</div><h2>Generalidades de la empresa</h2><p>La ficha define el alcance del sistema y ayuda a determinar los requisitos aplicables.</p></div><span class="badge"><Building2 size={14} /> {perfil.razon || 'Empresa'}</span></section>
+			{#each camposPerfil as grupo (grupo.grupo)}
+				<section class="panel"><div class="panel-heading"><div><h3>{grupo.grupo}</h3><p>Información de referencia del sistema integrado.</p></div></div><div class="form-grid">
+					{#each grupo.campos as campo (campo.key)}<label class:wide={campo.type === 'textarea'}>{campo.label}
+						{#if campo.type === 'textarea'}<textarea rows="3" bind:value={perfil[campo.key]}></textarea>
+						{:else if campo.type === 'date'}<input type="date" bind:value={perfil[campo.key]} />
+						{:else if opcionesSelect[campo.key]}<select bind:value={perfil[campo.key]}><option value="">Seleccione</option>{#each opcionesSelect[campo.key] as option}<option value={option}>{option}</option>{/each}</select>
+						{:else}<input bind:value={perfil[campo.key]} />{/if}
+					</label>{/each}
+				</div></section>
+			{/each}
+			<section class="panel"><div class="panel-heading"><div><h3>Sedes</h3><p>Relaciona las sedes para asignar el alcance de actividades y evidencias.</p></div></div><div class="site-list">{#each sedes as sede (sede.id)}<span class="site-chip">{sede.nombre}{#if sede.ciudad}<small> · {sede.ciudad}</small>{/if}</span>{:else}<p class="empty">Todavía no se han registrado sedes.</p>{/each}</div><div class="form-grid site-form"><label>Nombre de sede<input bind:value={formSede.nombre} /></label><label>Ciudad<input bind:value={formSede.ciudad} /></label><label>Departamento<input bind:value={formSede.departamento} /></label><label>Dirección<input bind:value={formSede.direccion} /></label><button class="button secondary" onclick={guardarSede}><Plus size={15} /> Agregar sede</button></div></section>
+			<div class="actions"><button class="button primary" disabled={guardando} onclick={guardarPerfil}>{guardando ? 'Guardando…' : 'Guardar generalidades'}</button><span class="quiet">Los cambios quedan registrados en la auditoría del centro.</span></div>
+		{:else if tab === 'resumen'}
+			<section class="view-heading"><div><div class="eyebrow">VISTA GENERAL · {vigencia}</div><h2>Desempeño del sistema integrado</h2><p>Requisitos, evidencias aprobadas, alertas y avance de indicadores.</p></div><span class="badge muted-badge">{sedes.find((item) => item.id === sedeFiltro)?.nombre ?? 'Todas las sedes'}</span></section>
+			<div class="kpis"><article><span>Requisitos con evidencia</span><strong>{cobertura}%</strong><small>{requisitosCumplen} cumplen · {requisitos.length} requisitos en catálogo</small></article><article><span>Evidencias de la vigencia</span><strong>{evidenciasVigencia}</strong><small>{evidencias.filter((item) => item.estado === 'APROBADA').length} aprobadas · {evidencias.filter((item) => item.estado === 'CARGADA').length} por revisar</small></article><article><span>Alertas del cronograma</span><strong>{actividadesPorVencer}</strong><small>Actividades vencidas o por gestionar</small></article><article><span>Indicadores pendientes</span><strong>{indicadoresPendientes}</strong><small>Sin dato registrado para {mesNombre(mes)}</small></article></div>
+			<div class="dashboard-grid"><section class="panel"><div class="panel-heading"><div><h3>Desempeño por elemento</h3><p>Proporción de requisitos respaldados por evidencia.</p></div></div><div class="element-list">{#each elementos as elemento (elemento)}{@const group = requisitosDeProceso(elemento)}{@const complete = group.filter((item) => ['CUMPLE', 'PARCIAL'].includes(estadoRequisito(item.id))).length}<button onclick={() => { filtroElemento = elemento; void abrirTab('requisitos'); }}><span class="element-number">{elemento}</span><span class="element-info"><b>Elemento {elemento}</b><small>{complete} de {group.length} requisitos con soporte</small><span class="meter"><i style={`width:${group.length ? (complete / group.length) * 100 : 0}%`}></i></span></span><ChevronRight size={16} /></button>{/each}</div></section><section class="panel"><div class="panel-heading"><div><h3>Consolidado por norma</h3><p>Referencias normativas aplicadas al catálogo.</p></div></div><div class="norm-summary">{#each normasDisponibles as code (code)}{@const count = requisitos.filter((item) => item.normas?.some((rel: any) => rel.norma_codigo === code)).length}<div><span>{resumenNorma(code)}</span><b>{count}</b></div>{/each}</div></section></div>
+			<div class="dashboard-grid"><section class="panel"><div class="panel-heading"><div><h3>Alertas del cronograma</h3><p>Fechas que necesitan seguimiento.</p></div><button class="text-link" onclick={() => abrirTab('cronograma')}>Ver cronograma <ArrowUpRight size={14} /></button></div>{#each cronograma.filter((item) => !['EJECUTADA', 'CANCELADA'].includes(item.estado)).slice(0, 6) as item (item.id)}<div class="alert-row"><span class:danger={new Date(item.fecha_programada) < new Date(`${fechaHoy()}T00:00:00`)} class="alert-dot"></span><div><strong>{item.actividad}</strong><small>{fechaHumana(item.fecha_programada)} · {item.responsable || 'Sin responsable'}</small></div></div>{:else}<p class="empty">No hay alertas activas.</p>{/each}</section><section class="panel"><div class="panel-heading"><div><h3>Requisitos sin evidencia</h3><p>Prioriza los requisitos que aún no tienen soporte.</p></div><button class="text-link" onclick={() => { filtroRequisito = 'SIN_EVIDENCIA'; void abrirTab('requisitos'); }}>Ver requisitos <ArrowUpRight size={14} /></button></div>{#each requisitosSinEvidencia.slice(0, 8) as item (item.id)}<div class="alert-row"><span class="alert-dot empty-dot"></span><div><strong>{item.codigo} · {item.nombre}</strong><small>Elemento {item.elemento || 'HSEQ'} · {item.frecuencia || 'Frecuencia sin definir'}</small></div></div>{:else}<p class="empty">Todos los requisitos tienen soportes asociados.</p>{/each}</section></div>
+			<section class="panel"><div class="panel-heading"><div><h3>Últimas evidencias cargadas</h3><p>Registros recientes para {vigencia}.</p></div><button class="text-link" onclick={() => abrirTab('registro')}>Abrir historial <ArrowUpRight size={14} /></button></div><div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Actividad / soporte</th><th>Requisitos relacionados</th><th>Estado</th></tr></thead><tbody>{#each ultimasEvidencias as item (item.id)}<tr><td>{fechaHumana(item.fecha_ejecucion ?? item.created_at)}</td><td><strong>{item.actividad}</strong><small>{item.responsable || 'Sin responsable'}</small></td><td>{item.requisitos?.map((link: any) => link.requisito?.codigo).join(', ') || 'Sin requisito relacionado'}</td><td><span class={`state state-${item.estado.toLowerCase()}`}>{item.estado.replaceAll('_', ' ')}</span></td></tr>{:else}<tr><td colspan="4" class="empty">Aún no hay evidencias.</td></tr>{/each}</tbody></table></div></section>
+		{:else if tab === 'requisitos'}
+			<section class="view-heading"><div><div class="eyebrow">CATÁLOGO BASE + REQUISITOS PROPIOS</div><h2>Requisitos</h2><p>{requisitos.length} requisitos disponibles. Una evidencia puede respaldar varios requisitos y cada ítem se evalúa por separado.</p></div><button class="button primary" onclick={() => document.getElementById('nuevo-requisito')?.scrollIntoView({ behavior: 'smooth' })}><Plus size={15} /> Agregar requisito</button></section>
+			<section class="panel filters"><label class="search"><Search size={16} /><input bind:value={qRequisito} placeholder="Buscar requisito, código o numeral" /></label><label>Elemento<select bind:value={filtroElemento}><option value="">Todos</option>{#each elementos as elemento}<option value={elemento}>{elemento}</option>{/each}</select></label><label>Norma<select bind:value={filtroNorma}><option value="">Todas</option>{#each normasDisponibles as code}<option value={code}>{resumenNorma(code)}</option>{/each}</select></label><label>Estado<select bind:value={filtroRequisito}><option value="">Todos</option>{#each resultados as option}<option value={option.value}>{option.label}</option>{/each}</select></label></section>
+			<section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>Elemento</th><th>Código / numeral</th><th>Requisito</th><th>Frecuencia</th><th>Evidencias esperadas</th><th>Estado</th></tr></thead><tbody>{#each requisitosFiltrados as item (item.id)}<tr><td>{item.elemento || '—'}</td><td><strong>{item.codigo}</strong><small>{item.numeral}</small></td><td><b>{item.nombre}</b><small>{item.descripcion}</small>{#if item.personalizado}<span class="tag local-tag">Propio de la empresa</span>{/if}</td><td>{item.frecuencia || '—'}</td><td>{#each item.items ?? [] as expected (expected.id)}<span class="expected-line">{expected.nombre}</span>{:else}<span class="quiet">Sin ítems definidos</span>{/each}</td><td><span class={`state state-${estadoRequisito(item.id).toLowerCase()}`}>{nombreEstado(estadoRequisito(item.id))}</span></td></tr>{:else}<tr><td colspan="6" class="empty">No hay requisitos con esos filtros.</td></tr>{/each}</tbody></table></div></section>
+			<section class="panel" id="nuevo-requisito"><div class="panel-heading"><div><div class="eyebrow">CATÁLOGO LOCAL</div><h3>Agregar requisito propio</h3><p>Clientes, contratos o normas nuevas; queda aislado en la empresa.</p></div></div><div class="form-grid"><label>Código<input bind:value={formReq.codigo} placeholder="Se genera automáticamente si queda vacío" /></label><label>Elemento<input bind:value={formReq.elemento} /></label><label>Numeral<input bind:value={formReq.numeral} /></label><label>Frecuencia<input bind:value={formReq.frecuencia} /></label><label class="wide">Nombre del requisito<input bind:value={formReq.nombre} required /></label><label class="wide">Qué exige<textarea rows="3" bind:value={formReq.descripcion}></textarea></label><label>Tipo de evidencia sugerido<input bind:value={formReq.tipo_evidencia} /></label><label>Normas y numerales<input bind:value={formReq.normas} placeholder="Q:5.2, D:2.2.4.6.5" /></label><label class="wide">Evidencias esperadas <small>Una por línea. Cada línea se califica por separado.</small><textarea rows="4" bind:value={formReq.items}></textarea></label><button class="button primary" disabled={guardando} onclick={guardarRequisito}>Guardar requisito</button></div></section>
+		{:else if tab === 'asignaciones'}
+			<section class="view-heading"><div><div class="eyebrow">SOLICITUD Y SEGUIMIENTO</div><h2>Asignaciones de actividades</h2><p>Solicita documentos por responsable y sede, con seguimiento mensual.</p></div><span class="badge"><UsersRound size={14} /> {asignaciones.length} asignaciones</span></section>
+			<section class="panel"><div class="panel-heading"><div><h3>Nueva asignación</h3><p>Los mensajes de correo y WhatsApp se preparan como enlaces manuales.</p></div></div><div class="form-grid"><label>Requisito relacionado<select bind:value={formAsignacion.requisito_id}><option value="">Opcional</option>{#each requisitos as item}<option value={item.id}>{item.codigo} · {item.nombre}</option>{/each}</select></label><label>Actividad<input bind:value={formAsignacion.actividad} placeholder="Ej. Enviar soporte de inspección" /></label><label>Documento que requieres<input bind:value={formAsignacion.documento} /></label><label>Formato o código<input bind:value={formAsignacion.codigo_formato} /></label><label>Vigencia<input type="number" bind:value={vigencia} onchange={cambiarVigencia} /></label><label>Fecha límite<input type="date" bind:value={formAsignacion.fecha_limite} /></label><label>Medio de entrega<select bind:value={formAsignacion.medio_entrega}><option value="CORREO">Correo electrónico</option><option value="WHATSAPP">WhatsApp</option><option value="ONEDRIVE">Carpeta de OneDrive</option><option value="FISICO">Físico en oficina HSEQ</option></select></label><label>Quien solicita<input bind:value={formAsignacion.solicitante} /></label><label class="wide">Instrucciones adicionales<textarea rows="2" bind:value={formAsignacion.instrucciones}></textarea></label><div class="wide month-picker"><div class="month-heading"><strong>Meses de seguimiento</strong><div><button class="text-link" onclick={() => setSemester(1)}>I semestre</button><button class="text-link" onclick={() => setSemester(2)}>II semestre</button></div></div><div class="months">{#each periodos as nombre, i}<button class:selected={monthAssignment.includes(i + 1)} onclick={() => toggleMonth(i + 1)}>{nombre.slice(0, 3)}</button>{/each}</div></div>
+				<div class="wide"><div class="month-heading"><strong>Responsable y sede</strong><button class="button secondary small" onclick={addRecipient}><Plus size={14} /> Agregar responsable o sede</button></div>{#each recipients as recipient, i (i)}<div class="recipient-row"><select bind:value={recipient.tipo} onchange={() => { recipient.id = ''; recipientChanged(i); }}><option value="ADMIN">Equipo administrativo</option><option value="CONDUCTOR">Conductor</option></select><select bind:value={recipient.id} onchange={() => recipientChanged(i)}><option value="">Selecciona persona</option>{#if recipient.tipo === 'ADMIN'}{#each responsables.usuarios as person}<option value={person.id}>{person.nombre} · {person.cargo || person.correo}</option>{/each}{:else}{#each responsables.conductores as person}<option value={person.id}>{person.nombre} {person.apellido} · {person.email}</option>{/each}{/if}</select><select multiple size="2" aria-label="Sedes asignadas" onchange={(event) => escogerSede(event, 'destinatario', i)}>{#each sedes as site}<option value={site.id} selected={recipient.sede_ids.includes(site.id)}>{site.nombre}</option>{/each}</select>{#if recipients.length > 1}<button class="icon-button remove" aria-label="Quitar responsable" onclick={() => removeRecipient(i)}>×</button>{/if}</div>{/each}<small>Usa Ctrl/Cmd para seleccionar varias sedes; cada sede tendrá su fila de seguimiento.</small></div><button class="button primary" disabled={guardando} onclick={guardarAsignacion}>Guardar asignación</button></div></section>
+			<section class="panel"><div class="panel-heading"><div><h3>Seguimiento de asignaciones</h3><p>Avance por responsable, sede, vigencia y mes.</p></div><label>Estado<select bind:value={filtroAsignacion}><option value="TODAS">Todos</option><option value="PENDIENTE">Pendiente</option><option value="SOLICITADA">Solicitada</option><option value="RECIBIDA">Recibida</option><option value="POR_REVISAR">Por revisar</option><option value="APROBADA">Aprobada</option><option value="REQUIERE_AJUSTE">Requiere ajuste</option></select></label></div>{#each asignacionesFiltradas as item (item.id)}<article class="assignment-card"><div class="assignment-heading"><div><span class="tag">{item.requisito?.codigo ?? 'Sin requisito'}</span><h3>{item.documento}</h3><p>{item.actividad} · entrega {fechaHumana(item.fecha_limite)}</p></div><button class="text-link" onclick={() => exportarHistorial()}>Exportar lista</button></div>{#each item.destinatarios as recipient (recipient.id)}<div class="recipient-followup"><div class="recipient-name"><strong>{recipient.destinatario_nombre || (recipient.destinatario_tipo === 'CONDUCTOR' ? 'Conductor' : 'Responsable')}</strong><small>{recipient.sede?.nombre ?? 'Todas las sedes'}</small></div>{#each recipient.seguimientos as followup (followup.id)}<div class="followup-month"><span>{mesNombre(followup.mes)}</span><select bind:value={followupDrafts[followup.id].estado}><option value="PENDIENTE">Pendiente</option><option value="SOLICITADA">Solicitada</option><option value="RECIBIDA">Recibida</option><option value="POR_REVISAR">Por revisar</option><option value="APROBADA">Aprobada</option><option value="REQUIERE_AJUSTE">Requiere ajuste</option><option value="NO_APLICA">No aplica</option></select><button class="text-link" onclick={() => guardarSeguimiento(item, recipient, followup)}>Guardar</button></div>{/each}<div class="send-links"><a href={correoManual(item, recipient)}>Correo</a><a target="_blank" rel="noreferrer" href={whatsappManual(item, recipient)}>WhatsApp</a></div></div>{/each}</article>{:else}<p class="empty">No hay asignaciones para esta vigencia.</p>{/each}</section>
+		{:else if tab === 'cronograma'}
+			<section class="view-heading"><div><div class="eyebrow">PLANEACIÓN, EJECUCIÓN E HISTORIAL</div><h2>Cronograma de actividades</h2><p>Programa actividades únicas o periódicas y conserva cada gestión y cambio de fecha.</p></div><label>Avisar con<select bind:value={avisoDias}><option>3</option><option>7</option><option>15</option><option>30</option></select><small>días</small></label></section>
+			<section class="panel"><div class="panel-heading"><div><h3>Programar actividad</h3><p>Las personas asignadas reciben avisos dentro de la app.</p></div></div><div class="form-grid"><label class="wide">Actividad<input bind:value={formAct.actividad} /></label><label>Requisito relacionado<select bind:value={formAct.requisito_id}><option value="">Opcional</option>{#each requisitos as item}<option value={item.id}>{item.codigo} · {item.nombre}</option>{/each}</select></label><label>Programa o plan<input bind:value={formAct.programa} placeholder="Ej. HSEQ-PL-01" /></label><label>Fecha programada<input type="date" bind:value={formAct.fecha_programada} /></label><label>Periodicidad<select bind:value={formAct.periodicidad}>{#each periodicidades as option}<option value={option}>{option === 'UNICA' ? 'Única' : option}</option>{/each}</select></label>{#if formAct.periodicidad !== 'UNICA'}<label>Repetir hasta<input type="date" bind:value={formAct.repetir_hasta} /></label>{/if}<label>Responsable en la app<select bind:value={formAct.responsable_usuario_id}><option value="">Sin notificación individual</option>{#each responsables.usuarios as person}<option value={person.id}>{person.nombre} · {person.correo}</option>{/each}</select></label><label>Responsable / equipo<input bind:value={formAct.responsable} placeholder="Nombre o equipo" /></label><label class="wide">Sedes<select multiple size="3" onchange={(event) => escogerSede(event, 'actividad')}>{#each sedes as site}<option value={site.id} selected={sedesAct.includes(site.id)}>{site.nombre}</option>{/each}</select></label><label class="wide">Observaciones<input bind:value={formAct.observacion} /></label><button class="button primary" disabled={guardando} onclick={crearActividad}>Programar actividad</button></div></section>
+			<section class="panel"><div class="panel-heading"><div><h3>Programadas y ejecutadas por mes</h3><p>Registra estado, reprogramación, ejecución y observaciones.</p></div><div class="actions-inline"><select bind:value={mes} onchange={() => hseqApi.cronograma(vigencia, mes).then((rows) => { cronograma = rows; initActivityDrafts(rows); })}><option value="0">Todos los meses</option>{#each periodos as label, i}<option value={i + 1}>{label}</option>{/each}</select><select bind:value={filtroActividad}><option value="TODAS">Todos los estados</option>{#each estadoActividad as status}<option value={status}>{status.replaceAll('_', ' ')}</option>{/each}</select><button class="button secondary small" onclick={exportarCronograma}><Download size={14} /> Cronograma CSV</button></div></div>{#each actividadesFiltradas as item (item.id)}{@const draft = activityDrafts[item.id]}<article class="activity-card"><div class="activity-date"><strong>{new Date(item.fecha_programada).toLocaleDateString('es-CO', { day: '2-digit', timeZone: 'UTC' })}</strong><small>{new Date(item.fecha_programada).toLocaleDateString('es-CO', { month: 'short', timeZone: 'UTC' })}</small></div><div class="activity-body"><div class="activity-title"><div><h3>{item.actividad}</h3><p>{item.programa || 'HSEQ / PESV'} · {item.responsable || 'Sin responsable'} · {item.sedes?.map((s: any) => s.sede.nombre).join(', ') || item.sede || 'Sin sede'}</p></div><span class={`state state-${item.estado.toLowerCase()}`}>{item.estado.replaceAll('_', ' ')}</span></div>{#if item.requisito}<span class="tag">{item.requisito.codigo} · {item.requisito.nombre}</span>{/if}<div class="form-grid compact-grid"><label>Estado<select bind:value={draft.estado}>{#each estadoActividad as status}<option value={status}>{status.replaceAll('_', ' ')}</option>{/each}</select></label><label>Fecha de ejecución<input type="date" bind:value={draft.fecha_ejecucion} /></label>{#if draft.estado === 'REPROGRAMADA'}<label>Nueva fecha<input type="date" bind:value={draft.nueva_fecha} /></label>{/if}<label>Observación<input bind:value={draft.observacion} /></label><button class="button secondary small" onclick={() => actualizarActividad(item)}>Guardar gestión</button></div><details><summary>Historial de seguimiento ({item.historial?.length ?? 0})</summary>{#each item.historial ?? [] as history (history.id)}<p>{fechaHumana(history.created_at)} · {history.estado.replaceAll('_', ' ')} · {history.observacion || 'Sin observación'}</p>{/each}</details></div></article>{:else}<p class="empty">No hay actividades programadas en este periodo.</p>{/each}</section>
+		{:else if tab === 'cargar'}
+			<section class="view-heading"><div><div class="eyebrow">ARCHIVO Y TRAZABILIDAD</div><h2>Cargue de evidencias</h2><p>Una evidencia puede cerrar requisitos múltiples; cada soporte esperado conserva su propia revisión.</p></div><span class="badge"><ShieldCheck size={14} /> Almacenamiento privado</span></section>
+			<section class="panel evidence-form"><div class="panel-heading"><div><h3>Nueva evidencia</h3><p>Completa los datos y adjunta archivos de cualquier formato.</p></div></div><div class="form-grid"><label class="wide">Actividad realizada<input bind:value={formEv.actividad} placeholder="Ej. Inspección de vehículos del trimestre" /></label><label>Fecha de ejecución<input type="date" bind:value={formEv.fecha_ejecucion} /></label><label>Tipo de evidencia<input bind:value={formEv.tipo_evidencia} placeholder="Acta, informe, certificado…" /></label><label class="wide">Requisitos relacionados<select multiple size="6" onchange={escogerReq}>{#each requisitos as item}<option value={item.id} selected={requisitosEv.includes(item.id)}>{item.codigo} · {item.nombre}</option>{/each}</select><small>Usa Ctrl/Cmd para elegir varios requisitos.</small></label>{#each requisitosEv as reqId (reqId)}{@const req = requisitos.find((item) => item.id === reqId)}<label class="wide expected-select">Evidencia esperada · {req?.codigo}<select multiple size="3" onchange={(event) => escogerItems(reqId, event)}>{#each req?.items ?? [] as expected}<option value={expected.id} selected={itemsEv[reqId]?.includes(expected.id)}>{expected.nombre}</option>{/each}</select><small>Cada línea tendrá veredicto independiente; si no eliges ítems, el vínculo se asocia al requisito completo.</small></label>{/each}<label class="wide">Sede<select multiple size="3" onchange={(event) => escogerSede(event, 'evidencia')}>{#each sedes as site}<option value={site.id} selected={sedesEv.includes(site.id)}>{site.nombre}</option>{/each}</select></label><label>Responsable<input bind:value={formEv.responsable} /></label><label>Código del formato<input bind:value={formEv.codigo_formato} placeholder="Ej. HSEQ-FR-15" /></label><label class="wide">Descripción de la evidencia<textarea rows="3" bind:value={formEv.descripcion} placeholder="Qué demuestra, a quién cubre y cómo se verifica"></textarea></label><label class="wide">Ubicación alternativa<input bind:value={formEv.ubicacion} placeholder="Carpeta o enlace de referencia" /><small>Se guarda como respaldo en caso de que un archivo no abra.</small></label><label class="wide upload-zone"><FileUp size={20} /><strong>Seleccionar archivos</strong><input type="file" multiple onchange={seleccionarArchivos} /><small>Máximo 50 MB por archivo. Carga directa a almacenamiento privado.</small>{#each archivosEv as file (keyArchivo(file))}<div class="file-staged"><span>{file.name} · {bytesHumano(file.size)}</span><input aria-label={`Ubicación alternativa de ${file.name}`} placeholder="Ubicación de este archivo (opcional)" bind:value={archivoUbicacion[keyArchivo(file)]} /></div>{/each}</label><button class="button primary" disabled={guardando || !formEv.actividad.trim()} onclick={cargarEvidencia}>{guardando ? 'Guardando…' : 'Guardar evidencia'}</button></div></section>
+			<section class="panel"><div class="panel-heading"><div><h3>Últimas evidencias</h3><p>Cada requisito y evidencia esperada conserva estado propio.</p></div><button class="button secondary small" onclick={exportarHistorial}><Download size={14} /> Historial CSV</button></div>{#each evidencias.slice(0, 15) as item (item.id)}<article class="evidence-record"><div class="evidence-head"><div><span class={`state state-${item.estado.toLowerCase()}`}>{item.estado.replaceAll('_', ' ')}</span><h3>{item.actividad}</h3><p>{fechaHumana(item.fecha_ejecucion ?? item.created_at)} · {item.responsable || 'Sin responsable'} · {item.sedes?.map((s: any) => s.sede.nombre).join(', ') || 'Sin sede'}</p></div><div class="evidence-actions"><button class="text-link" onclick={() => { filtroEvidencia = item.estado; void abrirTab('registro'); }}>Ver historial <ChevronRight size={14} /></button></div></div><p>{item.descripcion || 'Sin descripción adicional.'}</p><div class="linked-items">{#each item.requisitos ?? [] as link (link.id)}<div><span>{link.requisito?.codigo} · {link.requisito?.nombre}{#if link.item} / {link.item.nombre}{/if}</span><select bind:value={link.veredicto}>{#each resultados.slice(1) as result}<option value={result.value}>{result.label}</option>{/each}</select><input bind:value={link.observacion} placeholder="Observación del revisor" /><button class="button secondary small" onclick={() => guardarVeredicto(item, link)}>Guardar veredicto</button></div>{/each}</div><div class="files">{#each item.archivos ?? [] as file (file.id)}<button class="file-link" onclick={() => hseqApi.descargarArchivo(file.id)}><FileClock size={15} /> {file.nombre_archivo}<small>{bytesHumano(file.tamano_bytes)} · {file.ubicacion || file.mime_type}</small></button>{:else}<small>Sin archivos verificados.</small>{/each}</div></article>{:else}<p class="empty">Aún no hay evidencias cargadas.</p>{/each}</section>
+		{:else if tab === 'registro'}
+			<section class="view-heading"><div><div class="eyebrow">REGISTRO DE SOPORTES</div><h2>Historial de evidencias</h2><p>Filtra, exporta y consulta la trazabilidad de las evidencias de la vigencia.</p></div><div class="button-row"><button class="button secondary" onclick={exportarHistorial}><Download size={14} /> Historial CSV</button><button class="button secondary" onclick={exportarMatriz}><Download size={14} /> Matriz CSV</button><button class="button primary" onclick={exportarRespaldo}>Respaldo completo</button></div></section>
+			<section class="panel filters"><label class="search"><Search size={16} /><input bind:value={qHistorial} placeholder="Buscar actividad o descripción" /></label><label>Sede<select bind:value={sedeFiltro}><option value="">Todas</option>{#each sedes as site}<option value={site.id}>{site.nombre}</option>{/each}</select></label><label>Estado<select bind:value={filtroEvidencia}><option value="TODAS">Todos</option><option value="CARGADA">Cargada</option><option value="APROBADA">Aprobada</option><option value="REQUIERE_AJUSTE">Requiere ajuste</option></select></label></section>
+			<section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Actividad / descripción</th><th>Requisito relacionado</th><th>Estado</th><th>Archivos</th></tr></thead><tbody>{#each evidenciasFiltradas as item (item.id)}<tr><td>{fechaHumana(item.fecha_ejecucion ?? item.created_at)}</td><td>{item.tipo_evidencia || item.codigo_formato || '—'}</td><td><strong>{item.actividad}</strong><small>{item.descripcion}</small><small>{item.responsable} · {item.sedes?.map((s: any) => s.sede.nombre).join(', ')}</small></td><td>{#each item.requisitos ?? [] as link (link.id)}<span class="expected-line">{link.requisito?.codigo} · {link.item?.nombre ?? link.requisito?.nombre} — {nombreEstado(link.veredicto)}</span>{/each}</td><td><span class={`state state-${item.estado.toLowerCase()}`}>{item.estado.replaceAll('_', ' ')}</span></td><td>{#each item.archivos ?? [] as file (file.id)}<button class="file-link" onclick={() => hseqApi.descargarArchivo(file.id)}><Download size={13} />{file.nombre_archivo}</button>{/each}</td></tr>{:else}<tr><td class="empty" colspan="6">No hay evidencias que coincidan con los filtros.</td></tr>{/each}</tbody></table></div></section>
+			<section class="panel audit-panel"><div class="panel-heading"><div><h3>Auditoría reciente</h3><p>Actividad de perfiles, evidencias, indicadores, asignaciones y cronograma.</p></div></div>{#each auditoria.slice(0, 30) as record (record.id)}<div class="audit-row"><span class="audit-icon"><History size={14} /></span><div><strong>{record.accion.replaceAll('_', ' ')}</strong><small>{record.entidad.replaceAll('_', ' ')} · {record.actor_nombre || 'Usuario'}</small></div><time>{fechaHumana(record.created_at)}</time></div>{:else}<p class="empty">Aún no hay acciones registradas.</p>{/each}</section>
+		{:else if tab === 'indicadores'}
+			<section class="view-heading"><div><div class="eyebrow">REGISTRO Y MONITOREO</div><h2>Indicadores</h2><p>Registra numerador, denominador, meta y evidencias por periodo mensual.</p></div><div class="button-row"><button class="button secondary" onclick={exportarIndicadores}><Download size={14} /> Exportar CSV</button><label class="select-inline">Periodo<select bind:value={mes} onchange={cambiarMes}>{#each periodos as name, i}<option value={i + 1}>{name}</option>{/each}</select></label></div></section>
+			<section class="panel filters"><label class="search"><Search size={16} /><input bind:value={qIndicador} placeholder="Buscar código, programa o indicador" /></label><label>Programa<select bind:value={programaIndicador}><option value="">Todos</option>{#each [...new Set(indicadores.map((item) => item.programa))] as programa}<option value={programa}>{programa}</option>{/each}</select></label><label>Frecuencia<select bind:value={frecuenciaIndicador}><option value="">Todas</option>{#each [...new Set(indicadores.map((item) => item.frecuencia || item.periodicidad).filter(Boolean))] as frequency}<option value={frequency}>{frequency}</option>{/each}</select></label></section>
+			<section class="indicator-list">{#each indicadoresFiltrados as item (item.codigo)}{@const draft = draftIndicadores[item.codigo]}<article class="panel indicator-card"><div class="indicator-top"><span class="tag">{item.codigo}</span><span class="tag muted-tag">{item.programa}</span></div><h3>{item.nombre}</h3><p>{item.frecuencia || item.periodicidad || 'Frecuencia sin definir'} · Meta {item.meta ?? 'sin definir'} {item.unidad ?? ''}</p><details><summary>Ver historial mensual del año</summary><div class="month-history">{#each item.valores ?? [] as value (value.id)}<span>{mesNombre(value.mes)} · {value.estado === 'NO_APLICA' ? 'No aplica' : `${value.numerador ?? '—'} / ${value.denominador ?? '—'}`} · {value.resultado ?? 'sin resultado'}</span>{:else}<small>No hay valores registrados.</small>{/each}</div></details><div class="form-grid compact-grid"><label>Numerador<input type="number" step="any" bind:value={draft.numerador} /></label><label>Denominador<input type="number" step="any" bind:value={draft.denominador} /></label><label>Estado<select bind:value={draft.estado}><option value="REGISTRADO">Registrado</option><option value="NO_APLICA">No aplica</option><option value="PENDIENTE">Pendiente</option></select></label><label>Observación<input bind:value={draft.observacion} /></label><label class="wide">Evidencias relacionadas<select multiple size="3" onchange={(event) => draft.evidencia_ids = Array.from((event.currentTarget as HTMLSelectElement).selectedOptions, (option) => option.value)}>{#each evidencias as evidence}<option value={evidence.id} selected={draft.evidencia_ids.includes(evidence.id)}>{evidence.actividad}</option>{/each}</select></label><button class="button primary" onclick={() => guardarIndicador(item)}>Guardar {mesNombre(mes)}</button></div></article>{:else}<p class="empty">No hay indicadores para esos filtros.</p>{/each}</section>
 		{:else}
-			<section class="intro-row"><div><p class="eyebrow">PROGRAMACIÓN Y SEGUIMIENTO</p><h2>Cronograma e historial</h2><p>Planifica tareas puntuales o periódicas y conserva su estado de ejecución.</p></div><select aria-label="Filtrar cronograma" bind:value={filtroEstado}><option value="TODAS">Todas las actividades</option><option value="PROGRAMADA">Programadas</option><option value="EN_EJECUCION">En ejecución</option><option value="EJECUTADA">Ejecutadas</option><option value="CANCELADA">Canceladas</option></select></section>
-			<section class="card compact-form"><div><p class="eyebrow">AGREGAR AL CRONOGRAMA</p><h3>Nueva actividad</h3><p>La persona asignada recibirá una notificación en la app.</p></div><div class="form-grid"><label class="wide">Actividad<input bind:value={formActividad.actividad} placeholder="Ej. Inspección trimestral de vehículos" /></label><label>Programa<input bind:value={formActividad.programa} /></label><label>Fecha<input type="date" bind:value={formActividad.fecha_programada} /></label><label>Periodicidad<select bind:value={formActividad.periodicidad}><option value="UNICA">Una vez</option><option value="MENSUAL">Mensual</option><option value="TRIMESTRAL">Trimestral</option><option value="SEMESTRAL">Semestral</option><option value="ANUAL">Anual</option></select></label>{#if formActividad.periodicidad !== 'UNICA'}<label>Repetir hasta<input type="date" bind:value={formActividad.repetir_hasta} /></label>{/if}<label>Responsable de la app<select bind:value={formActividad.responsable_usuario_id}><option value="">Sin asignación a usuario</option>{#each responsables.usuarios as user (user.id)}<option value={user.id}>{user.nombre} · {user.correo}</option>{/each}</select></label><label>Responsable / equipo<input bind:value={formActividad.responsable} placeholder="Nombre o equipo" /></label><label>Sede<input bind:value={formActividad.sede} /></label><div class="form-actions"><button class="button primary" disabled={guardando || !formActividad.actividad.trim() || (formActividad.periodicidad !== 'UNICA' && !formActividad.repetir_hasta)} onclick={crearActividad}>Programar actividad</button><span>Correo y WhatsApp quedan disponibles como enlaces manuales en cada actividad.</span></div></div></section>
-			<div class="schedule-list">{#each agendaFiltrada as item (item.id)}<article class="card schedule-card"><div class="schedule-date"><strong>{new Date(item.fecha_programada).toLocaleDateString('es-CO', { day: '2-digit', timeZone: 'UTC' })}</strong><span>{new Date(item.fecha_programada).toLocaleDateString('es-CO', { month: 'short', timeZone: 'UTC' })}</span></div><div class="schedule-main"><div class="schedule-title"><h3>{item.actividad}</h3><span class="status" class:approved={item.estado === 'EJECUTADA'}>{item.estado.replaceAll('_', ' ')}</span></div><p>{item.programa || 'HSEQ / PESV'} · {item.responsable || 'Sin responsable'}{item.sede ? ` · ${item.sede}` : ''}</p>{#if item.observacion}<p>{item.observacion}</p>{/if}<div class="schedule-links">{#if perfil.correo_contacto}<a href={`mailto:${encodeURIComponent(perfil.correo_contacto)}?subject=${encodeURIComponent(`Seguimiento HSEQ: ${item.actividad}`)}&body=${encodeURIComponent(mensajeSeguimiento(item))}`}>Correo manual</a>{/if}{#if perfil.telefono_contacto}<a target="_blank" rel="noreferrer" href={`https://wa.me/${perfil.telefono_contacto.replace(/\D/g, '')}?text=${encodeURIComponent(mensajeSeguimiento(item))}`}>WhatsApp manual</a>{/if}</div></div>{#if item.estado !== 'EJECUTADA' && item.estado !== 'CANCELADA'}<button class="icon-button" aria-label="Marcar ejecutada" title="Marcar ejecutada" onclick={() => completarActividad(item)}><Check size={17} /></button>{/if}</article>{:else}<div class="card empty">No hay actividades en el cronograma de {vigencia}.</div>{/each}</div>
-			<section class="history-log"><div><p class="eyebrow">TRAZABILIDAD</p><h3>Historial reciente</h3><p>Cambios de perfil, revisiones de evidencia y actualizaciones del cronograma.</p></div>{#each historial as cambio (cambio.id)}{@const resumen = cambio.despues?.actividad ?? cambio.despues?.estado ?? cambio.accion.replaceAll('_', ' ')}<article><span class="history-dot"></span><div><strong>{resumen}</strong><p>{cambio.entidad.replaceAll('_', ' ')} · {cambio.accion.replaceAll('_', ' ')} · {cambio.actor_nombre || 'Usuario'}</p></div><time>{fechaHumana(cambio.created_at)}</time></article>{:else}<p class="empty">Aún no hay cambios registrados en {vigencia}.</p>{/each}</section>
+			<section class="view-heading"><div><div class="eyebrow">REQUISITOS Y MARCO LEGAL</div><h2>Análisis de normas aplicables</h2><p>Relaciona los requisitos con las normas y deja una justificación de aplicabilidad.</p></div><button class="button secondary" onclick={copiarPrompt}>Copiar instrucción para análisis <ClipboardCheck size={15} /></button></section>
+			<section class="panel analysis-panel"><div class="panel-heading"><div><h3>Aplicabilidad de requisitos según la empresa</h3><p>La decisión queda vinculada al requisito y la vigencia.</p></div><span class="tag">{analisis.length} analizados</span></div>{#each requisitos as req (req.id)}{@const draft = analysisDrafts[req.id] ?? { aplicabilidad: 'PENDIENTE', justificacion: '', observacion: '', normas: [] }}<article class="analysis-row"><div class="analysis-title"><span class="element-number">{req.elemento || '—'}</span><div><strong>{req.codigo} · {req.numeral} · {req.nombre}</strong><small>{req.descripcion}</small></div></div><div class="analysis-fields"><select bind:value={draft.aplicabilidad}><option value="PENDIENTE">Pendiente</option><option value="APLICA">Aplica</option><option value="NO_APLICA">No aplica</option><option value="EN_REVISION">En revisión</option></select><select multiple size="3" onchange={(event) => draft.normas = Array.from((event.currentTarget as HTMLSelectElement).selectedOptions, (option) => option.value)}>{#each normas as standard}<option value={standard.codigo} selected={draft.normas.includes(standard.codigo)}>{standard.nombre}</option>{/each}</select><input bind:value={draft.justificacion} placeholder="Justificación de aplicabilidad" /><button class="button secondary small" onclick={() => guardarAnalisis(req.id)}>Guardar</button></div></article>{/each}</section>
+			<section class="panel"><div class="panel-heading"><div><h3>Analizar una norma nueva</h3><p>Registra la referencia, su entidad y el articulado relevante.</p></div></div><div class="form-grid"><label>Código<input bind:value={formNorma.codigo} placeholder="Se genera si queda vacío" /></label><label>Norma<input bind:value={formNorma.nombre} /></label><label>Entidad que la expide<input bind:value={formNorma.entidad_emisora} /></label><label>Tipo<input bind:value={formNorma.tipo} /></label><label>Fecha de expedición<input type="date" bind:value={formNorma.fecha_expedicion} /></label><label class="wide">Descripción<textarea rows="2" bind:value={formNorma.descripcion}></textarea></label><label class="wide">Texto de la norma<textarea rows="5" bind:value={formNorma.texto} placeholder="Pega el articulado, ámbito de aplicación y derogatorias."></textarea></label><button class="button primary" onclick={crearNorma}>Guardar norma</button></div></section>
+			<section class="panel"><div class="panel-heading"><div><h3>Resultado del análisis</h3><p>Puedes pegar el JSON generado por un análisis externo y aplicarlo al catálogo.</p></div></div><textarea class="analysis-paste" rows="7" bind:value={analysisPaste} placeholder="Pega aquí la lista de resultados en formato JSON."></textarea><div class="actions"><button class="button secondary" onclick={copiarPrompt}>Copiar instrucción</button><button class="button primary" onclick={importarAnalisis}>Importar análisis</button></div></section>
+			<section class="panel"><div class="panel-heading"><div><h3>Normas del catálogo base</h3><p>Referencias de los requisitos estáticos.</p></div></div><div class="norm-cards">{#each normas as standard (standard.codigo)}<article><strong>{standard.nombre}</strong><small>{standard.entidad_emisora} · {standard.tipo}</small><p>{standard.descripcion || 'Referencia normativa del catálogo de requisitos.'}</p></article>{/each}</div></section>
 		{/if}
 	{/if}
-</main>
+</div>
 
 <style>
-	.hseq-workspace { --ink:#1d2c26; --muted:#6d7b73; --line:#e2e9e4; --surface:#fff; --wash:#f4f8f5; --brand:#17815e; max-width:1440px; margin:0 auto; padding:1.35rem clamp(.8rem,2vw,1.6rem) 3rem; color:var(--ink); }
-	.hero { display:flex; align-items:center; gap:1rem; padding:1.35rem 1.5rem; border:1px solid var(--line); border-radius:18px; background:linear-gradient(115deg,#f3faf6,#fff 60%); }
-	.hero-mark { width:48px; height:48px; display:grid; place-items:center; border-radius:14px; color:var(--brand); background:#e1f2e9; flex:none; }
-	.hero-copy { flex:1; }.eyebrow { color:var(--brand); font-weight:750; font-size:.68rem; letter-spacing:.11em; margin:0 0 .35rem; }.hero h1,.intro-row h2 { margin:0; font-size:1.45rem; letter-spacing:-.025em; }.hero-copy>p:last-child,.intro-row>div>p:last-child { margin:.4rem 0 0; color:var(--muted); font-size:.91rem; }
-	.year-control { display:grid; gap:.35rem; min-width:115px; color:var(--muted); font-size:.74rem; font-weight:650; }.year-control input { font-weight:700; }
-	.section-nav { display:flex; gap:.4rem; overflow-x:auto; padding:.75rem 0 1.05rem; }.section-nav button { display:flex; align-items:center; gap:.48rem; padding:.63rem .85rem; border:1px solid transparent; border-radius:10px; background:transparent; color:#596960; font-weight:650; white-space:nowrap; cursor:pointer; }.section-nav button:hover { background:var(--wash); }.section-nav button.active { color:#126c4b; background:#e7f5ed; border-color:#d1e9dc; }
-	.intro-row { display:flex; align-items:flex-end; justify-content:space-between; gap:1rem; margin:.4rem 0 1rem; }.intro-row h2 { font-size:1.3rem; }.private-pill,.status { display:inline-flex; align-items:center; gap:.35rem; padding:.38rem .63rem; color:#427057; background:#edf7f0; border:1px solid #d8ebdd; border-radius:999px; font-size:.72rem; font-weight:700; white-space:nowrap; }.status { color:#875c18; background:#fff6e8; border-color:#f3e5c7; }.status.approved { color:#2a704a; background:#edf7f0; border-color:#d8ebdd; }.status.needs-fix { color:#9d4d3f; background:#fff0ed; border-color:#f5d9d3; }
-	.card { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:1.1rem; box-shadow:0 2px 8px #233d2d08; }.form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }.form-grid label,.indicator-fields label { display:grid; gap:.4rem; color:#55645b; font-size:.77rem; font-weight:650; }.form-grid .wide,.indicator-fields .wide { grid-column:1/-1; }.form-grid input,.form-grid textarea,.form-grid select,.indicator-fields input,.indicator-fields select,.review-actions input,.year-control input,.period-controls select,.intro-row>select { width:100%; min-width:0; padding:.65rem .72rem; color:var(--ink); background:#fff; border:1px solid #d9e2dc; border-radius:9px; font:inherit; font-weight:450; }.form-grid textarea { resize:vertical; }.form-grid small { color:var(--muted); font-weight:450; }.form-actions { display:flex; align-items:center; gap:.8rem; flex-wrap:wrap; grid-column:1/-1; }.form-actions span { color:var(--muted); font-size:.75rem; }.button { display:inline-flex; align-items:center; justify-content:center; padding:.65rem .9rem; border:1px solid transparent; border-radius:9px; font:inherit; font-size:.78rem; font-weight:700; cursor:pointer; }.button:disabled { opacity:.55; cursor:wait; }.button.primary { color:#fff; background:#167a56; }.button.primary:hover { background:#106847; }.button.secondary { color:#3b5547; background:#fff; border-color:#d9e4dc; }.form-actions .button { min-width:180px; }
-	.note { margin-top:1rem; padding:1rem 1.1rem; background:#f3f8f5; border-left:3px solid #73aa88; border-radius:8px; font-size:.81rem; }.note p { margin:.35rem 0 0; color:var(--muted); line-height:1.5; }
-	.search-box { display:flex; align-items:center; gap:.45rem; min-width:min(100%,280px); padding:0 .7rem; border:1px solid var(--line); border-radius:9px; color:#829087; background:white; }.search-box input { width:100%; min-width:170px; padding:.65rem 0; border:0; outline:0; background:transparent; font:inherit; font-size:.78rem; }.catalog-list { padding:.25rem 1.1rem; }.catalog-row { display:grid; grid-template-columns:100px 1fr; gap:1rem; padding:1rem 0; border-bottom:1px solid #edf1ee; }.catalog-row:last-child { border:0; }.catalog-index { display:grid; align-content:start; gap:.2rem; color:var(--muted); font-size:.7rem; }.catalog-index strong { color:#3f6b52; }.catalog-body h3,.compact-form h3,.evidence-card h3,.indicator-card h3,.schedule-card h3 { margin:0; font-size:.96rem; }.catalog-body p,.compact-form>div>p:last-child { margin:.38rem 0; color:var(--muted); line-height:1.5; font-size:.81rem; }.tags { display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.55rem; }.tags span { padding:.24rem .46rem; color:#596b60; background:#f2f6f3; border-radius:6px; font-size:.68rem; }.tags .custom-tag { color:#6e5799; background:#f4f0fb; }.compact-form { display:grid; grid-template-columns:220px 1fr; gap:1.3rem; margin-top:1rem; }.compact-form .form-grid { gap:.75rem; }.empty { color:var(--muted); text-align:center; padding:1.7rem; }
-	.upload-drop { display:flex!important; flex-wrap:wrap; align-items:center; gap:.55rem!important; padding:.8rem; border:1px dashed #b9cfc0; border-radius:10px; color:#347151!important; background:#f8fbf9; }.upload-drop input { flex-basis:100%; padding:.35rem; }.upload-drop small { flex-basis:100%; }.selected-files { flex-basis:100%; color:#41584a; font-size:.72rem; overflow-wrap:anywhere; }.evidence-list,.indicator-list,.schedule-list { display:grid; gap:.75rem; margin-top:.8rem; }.evidence-card { padding:1rem 1.1rem; }.evidence-top,.schedule-title { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; }.evidence-top h3 { margin-top:.45rem; }.evidence-top time { color:var(--muted); font-size:.74rem; white-space:nowrap; }.evidence-card>p { color:var(--muted); font-size:.8rem; }.file-list { margin-top:.8rem; border-top:1px solid #edf1ee; }.file-row { display:flex; align-items:center; gap:.65rem; padding:.6rem 0; border-bottom:1px solid #edf1ee; }.file-icon { color:var(--brand); }.file-row>div { display:grid; gap:.16rem; flex:1; min-width:0; }.file-row strong { overflow:hidden; text-overflow:ellipsis; font-size:.78rem; }.file-row small { color:var(--muted); font-size:.68rem; }.text-button,.schedule-links a { border:0; color:#167a56; background:transparent; font-size:.74rem; font-weight:700; cursor:pointer; }.review-note { padding:.55rem .7rem; background:#f7f8f5; border-radius:7px; }.review-actions { display:flex; gap:.45rem; margin-top:.8rem; }.review-actions input { flex:1; }.period-controls { display:flex; align-items:center; gap:.55rem; }.period-controls select { width:auto; }.indicator-card { padding:1rem 1.1rem; }.indicator-heading { display:flex; gap:.5rem; align-items:center; margin-bottom:.5rem; }.indicator-code { padding:.25rem .45rem; color:#256846; background:#e9f4ed; border-radius:5px; font-size:.69rem; font-weight:750; }.indicator-program { color:var(--muted); font-size:.72rem; }.indicator-meta { display:flex; flex-wrap:wrap; gap:.35rem 1rem; color:var(--muted); font-size:.71rem; margin:.55rem 0; }.indicator-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem; padding-top:.7rem; border-top:1px solid #edf1ee; }.indicator-fields .button { justify-self:start; }.schedule-card { display:flex; align-items:flex-start; gap:.85rem; }.schedule-date { display:grid; justify-items:center; min-width:48px; padding:.42rem; color:#286749; background:#edf7f0; border-radius:9px; }.schedule-date strong { font-size:1.15rem; }.schedule-date span { font-size:.68rem; text-transform:uppercase; }.schedule-main { flex:1; min-width:0; }.schedule-title { align-items:center; }.schedule-card p { margin:.35rem 0; color:var(--muted); font-size:.75rem; }.schedule-links { display:flex; gap:.7rem; margin-top:.55rem; }.schedule-links a { text-decoration:none; }.icon-button { display:grid; place-items:center; width:34px; height:34px; border:1px solid #dce9df; border-radius:9px; color:#237449; background:#f5faf6; cursor:pointer; }.notice { display:grid; gap:.5rem; padding:1rem; border:1px solid var(--line); border-radius:12px; }.notice.error { color:#8d3934; background:#fff8f7; border-color:#f0d5d1; }.notice span { font-size:.84rem; }.loading { display:flex; gap:.65rem; align-items:center; padding:2.3rem; color:var(--muted); }.spinner { width:16px; height:16px; border:2px solid #d9e9df; border-top-color:var(--brand); border-radius:50%; animation:spin .8s linear infinite; }@keyframes spin { to { transform:rotate(360deg); } }
-	@media(max-width:760px) { .hero { align-items:flex-start; flex-wrap:wrap; padding:1rem; }.hero-copy { min-width:calc(100% - 70px); }.year-control { margin-left:60px; }.intro-row { align-items:stretch; flex-direction:column; }.intro-row>select,.search-box { width:100%; }.compact-form { grid-template-columns:1fr; gap:.5rem; }.form-grid,.indicator-fields { grid-template-columns:1fr; }.form-grid .wide,.indicator-fields .wide { grid-column:auto; }.catalog-row { grid-template-columns:70px 1fr; gap:.6rem; }.review-actions { flex-wrap:wrap; }.review-actions input { flex-basis:100%; }.period-controls { align-items:stretch; flex-direction:column; }.period-controls select { width:100%; }.schedule-card { gap:.55rem; padding:.75rem; }.schedule-title { align-items:flex-start; flex-direction:column; gap:.4rem; }.schedule-card .icon-button { align-self:center; }.file-row { align-items:flex-start; flex-wrap:wrap; }.text-button { margin-left:2rem; } }
-	.month-chips { display:flex; flex-wrap:wrap; gap:.3rem; margin:.45rem 0 .65rem; }
-	.month-chips span { padding:.22rem .4rem; color:#53685a; background:#f1f6f2; border-radius:5px; font-size:.66rem; }
-	.month-chips small { color:var(--muted); font-size:.7rem; }
-	.previous-evidence { display:grid; gap:.8rem; margin:.8rem 0; background:#fbfdfb; }
-	.previous-evidence>div:first-child p:last-child { margin:.3rem 0 0; color:var(--muted); font-size:.77rem; }
-	.previous-group { display:grid; gap:.35rem; padding-top:.65rem; border-top:1px solid var(--line); }
-	.previous-group>strong { font-size:.8rem; }
-	.history-file { display:flex; align-items:center; gap:.5rem; width:max-content; max-width:100%; padding:.35rem .5rem; border:0; color:#27704a; background:transparent; cursor:pointer; font:inherit; font-size:.75rem; }
-	.history-file small { color:var(--muted); }
-	.linked-occurrence { padding:.4rem .6rem; border-left:2px solid #7aa889; background:#f3f8f4; color:#486650!important; }
-	.file-upload { display:flex; align-items:center; gap:.5rem; width:max-content; max-width:100%; margin:.45rem 0; color:#24734c; font-size:.73rem; font-weight:700; cursor:pointer; }
-	.file-upload input { max-width:min(100%,300px); font-size:.68rem; font-weight:450; }
-	.history-log { display:grid; gap:.55rem; margin-top:1.1rem; padding:1rem 1.1rem; border:1px solid var(--line); border-radius:14px; background:var(--surface); }
-	.history-log>div:first-child p:last-child { margin:.3rem 0 .3rem; color:var(--muted); font-size:.75rem; }
-	.history-log article { display:flex; align-items:flex-start; gap:.65rem; padding:.55rem 0; border-top:1px solid #edf1ee; }
-	.history-dot { width:8px; height:8px; margin-top:.38rem; border-radius:50%; background:var(--brand); flex:none; }
-	.history-log article>div { flex:1; }.history-log article strong { font-size:.78rem; }.history-log article p { margin:.22rem 0 0; color:var(--muted); font-size:.69rem; }.history-log time { color:var(--muted); font-size:.68rem; white-space:nowrap; }
+	.evidence-center { --ink:#1c2d23; --muted:#68776c; --line:#dfe8e1; --paper:#fff; --wash:#f5f8f5; --brand:#166534; --brand-soft:#f0fdf4; --brand-line:#bbf7d0; --amber:#9a5b12; --danger:#a23434; color:var(--ink); padding:1.15rem clamp(.8rem,1.8vw,1.6rem) 3rem; }
+	.topbar { display:flex; align-items:center; gap:1rem; border:1px solid var(--line); border-radius:14px; background:linear-gradient(110deg,#f0fdf4,#fff 65%); padding:1rem 1.2rem; }
+	.brand-mark { width:44px; height:44px; display:grid; place-items:center; border-radius:12px; background:#dcfce7; color:var(--brand); flex:none; }.heading { flex:1; min-width:0; }.eyebrow { margin:0 0 .35rem; color:var(--brand); font-size:.68rem; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }.heading h1 { font-size:1.35rem; margin:0; letter-spacing:-.03em; }.heading p { color:var(--muted); margin:.24rem 0 0; font-size:.88rem; }
+	.global-controls { display:flex; align-items:end; gap:.65rem; }.global-controls label,.select-inline { display:grid; gap:.25rem; font-size:.72rem; color:var(--muted); font-weight:700; }.global-controls input,.global-controls select { width:8rem; }.global-controls select { width:11rem; }
+	.tabs { display:flex; overflow:auto; gap:.25rem; margin:1rem 0 1.25rem; border-bottom:1px solid var(--line); scrollbar-width:thin; }.tabs button { display:flex; gap:.45rem; align-items:center; white-space:nowrap; border:0; border-bottom:2px solid transparent; background:transparent; padding:.72rem .8rem; color:#68776c; font:inherit; font-size:.79rem; font-weight:650; cursor:pointer; }.tabs button:hover,.tabs button.active { color:var(--brand); }.tabs button.active { border-bottom-color:var(--brand); }
+	.view-heading { display:flex; align-items:end; justify-content:space-between; gap:1rem; margin:1.1rem 0 .9rem; }.view-heading h2 { margin:0; font-size:1.35rem; letter-spacing:-.025em; }.view-heading p { margin:.35rem 0 0; color:var(--muted); font-size:.88rem; }.view-heading>label { display:flex; align-items:center; gap:.45rem; color:var(--muted); font-size:.78rem; }
+	.panel { border:1px solid var(--line); border-radius:12px; background:var(--paper); padding:1rem; margin-bottom:.9rem; box-shadow:0 1px 2px #172f2010; }.panel-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:.75rem; margin-bottom:.9rem; }.panel-heading h3 { font-size:.96rem; margin:0; }.panel-heading p { margin:.25rem 0 0; color:var(--muted); font-size:.8rem; }.panel-heading .eyebrow { margin-bottom:.25rem; }
+	.form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(14rem,1fr)); gap:.8rem; align-items:end; }.form-grid label,.panel label { display:grid; gap:.35rem; font-size:.78rem; font-weight:650; color:#405246; }.form-grid small,.panel label small { color:var(--muted); font-size:.7rem; font-weight:450; }.form-grid .wide { grid-column:1/-1; }.form-grid input,.form-grid select,.form-grid textarea,.panel input,.panel select,.panel textarea,.global-controls input,.global-controls select,.select-inline select,.view-heading select { min-width:0; width:100%; border:1px solid #cfdad1; border-radius:7px; background:#fff; color:var(--ink); padding:.54rem .62rem; font:inherit; font-size:.79rem; outline:none; }.form-grid input:focus,.form-grid select:focus,.form-grid textarea:focus,.panel input:focus,.panel select:focus,.panel textarea:focus { border-color:#4e9a69; box-shadow:0 0 0 3px #dcfce7; }.form-grid textarea,.panel textarea { resize:vertical; }.global-controls input,.global-controls select { padding:.45rem .55rem; }.site-form { margin-top:1rem; padding-top:.9rem; border-top:1px solid var(--line); }.site-form button { justify-self:start; }
+	.button,.icon-button { border:1px solid #cfdad1; border-radius:7px; background:#fff; color:var(--ink); display:inline-flex; align-items:center; justify-content:center; gap:.4rem; padding:.58rem .78rem; font:inherit; font-size:.78rem; font-weight:700; cursor:pointer; }.button:hover,.icon-button:hover { background:var(--wash); }.button.primary { color:white; border-color:var(--brand); background:var(--brand); }.button.primary:hover { background:#14532d; }.button.secondary { color:var(--brand); border-color:#b5d5bc; background:#fff; }.button.small { padding:.4rem .6rem; font-size:.72rem; }.button:disabled { opacity:.55; cursor:wait; }.icon-button { width:34px; height:34px; padding:0; font-size:1.25rem; }.actions { display:flex; align-items:center; gap:.75rem; margin:.8rem 0; }.actions-inline,.button-row { display:flex; align-items:center; gap:.5rem; }.text-link { border:0; background:transparent; color:var(--brand); display:inline-flex; align-items:center; gap:.2rem; font:inherit; font-size:.75rem; font-weight:700; cursor:pointer; }.quiet { color:var(--muted); font-size:.75rem; }
+	.site-list { display:flex; flex-wrap:wrap; gap:.5rem; }.site-chip,.badge,.tag { display:inline-flex; align-items:center; gap:.35rem; border:1px solid var(--brand-line); border-radius:999px; background:var(--brand-soft); color:var(--brand); padding:.3rem .58rem; font-size:.7rem; font-weight:700; }.site-chip small { font-weight:500; }.badge { padding:.38rem .65rem; }.muted-badge,.tag.muted-tag { border-color:var(--line); color:var(--muted); background:var(--wash); }.empty { color:var(--muted); padding:1rem; text-align:center; font-size:.82rem; }.error-panel { border-color:#f0c9c9; color:var(--danger); }.loading { display:flex; justify-content:center; align-items:center; gap:.65rem; padding:3rem; color:var(--muted); }.spinner { width:18px; height:18px; border:2px solid var(--brand-line); border-top-color:var(--brand); border-radius:50%; animation:spin .8s linear infinite; }@keyframes spin { to { transform:rotate(360deg) } }
+	.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(12rem,1fr)); gap:.75rem; margin:.9rem 0; }.kpis article { padding:1rem; border:1px solid var(--line); border-radius:11px; background:linear-gradient(140deg,#fff,var(--wash)); }.kpis span,.kpis small { display:block; color:var(--muted); font-size:.75rem; }.kpis strong { display:block; margin:.25rem 0; color:var(--brand); font-size:1.75rem; letter-spacing:-.04em; }.dashboard-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(20rem,1fr)); gap:.8rem; }.element-list button { display:flex; align-items:center; gap:.7rem; width:100%; padding:.65rem 0; border:0; border-bottom:1px solid #edf1ed; background:transparent; text-align:left; cursor:pointer; }.element-number { width:2rem; height:2rem; display:grid; place-items:center; border-radius:7px; background:var(--brand-soft); color:var(--brand); font-weight:800; }.element-info { display:grid; gap:.16rem; flex:1; }.element-info small { color:var(--muted); }.meter { display:block; height:5px; border-radius:9px; background:#eaf0eb; overflow:hidden; margin-top:.18rem; }.meter i { display:block; height:100%; background:#4b9867; }.norm-summary>div { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.55rem 0; border-bottom:1px solid #edf1ed; font-size:.8rem; }.norm-summary b { color:var(--brand); }.alert-row { display:flex; align-items:center; gap:.65rem; padding:.55rem 0; border-bottom:1px solid #edf1ed; }.alert-row>div { display:grid; gap:.15rem; }.alert-row strong { font-size:.78rem; }.alert-row small { color:var(--muted); font-size:.7rem; }.alert-dot { width:9px; height:9px; border-radius:50%; background:#db9c36; flex:none; }.alert-dot.danger { background:var(--danger); }.empty-dot { background:#b7c4b9; }
+	.filters { display:flex; flex-wrap:wrap; gap:.7rem; align-items:end; }.filters>label { min-width:10rem; }.filters .search { display:flex; align-items:center; min-width:15rem; flex:1; border:1px solid #cfdad1; border-radius:7px; padding-left:.6rem; color:var(--muted); }.filters .search input { border:0; box-shadow:none; }.table-panel { padding:0; overflow:hidden; }.table-wrap { width:100%; overflow:auto; }table { width:100%; border-collapse:collapse; font-size:.76rem; }th { background:#f6f9f6; color:#627267; text-align:left; font-size:.67rem; letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; }th,td { padding:.68rem .7rem; border-bottom:1px solid #e9eee9; vertical-align:top; }td strong,td b { display:block; }.table-wrap td small { display:block; color:var(--muted); margin-top:.18rem; max-width:34rem; }.expected-line { display:block; margin:.18rem 0; color:#485a4d; }.state { display:inline-flex; align-items:center; border-radius:999px; padding:.25rem .48rem; white-space:nowrap; background:#f0f2f0; color:#5c675f; font-size:.65rem; font-weight:800; }.state-aprobada,.state-cumple,.state-no_aplica { background:#eaf6ee; color:#27633a; }.state-cargada,.state-por_revisar,.state-pendiente { background:#fff6e5; color:#8c5c15; }.state-requiere_ajuste,.state-vencida { background:#fff0ed; color:#a23c30; }.tag.local-tag { margin-top:.3rem; width:max-content; }.filters select { max-width:15rem; }
+	.month-picker { border:1px solid var(--line); border-radius:8px; padding:.75rem; }.month-heading { display:flex; align-items:center; justify-content:space-between; gap:.6rem; margin-bottom:.5rem; font-size:.78rem; }.months { display:flex; flex-wrap:wrap; gap:.3rem; }.months button { border:1px solid var(--line); border-radius:6px; background:#fff; padding:.42rem .6rem; color:var(--muted); cursor:pointer; font:inherit; font-size:.7rem; }.months button.selected { color:var(--brand); border-color:#86bc94; background:var(--brand-soft); font-weight:750; }.recipient-row { display:grid; grid-template-columns:minmax(9rem,1fr) minmax(12rem,1.5fr) minmax(9rem,1fr) auto; gap:.5rem; align-items:start; margin:.5rem 0; }.recipient-row select[multiple] { min-height:3.3rem; }.icon-button.remove { color:var(--danger); }.assignment-card { padding:.8rem 0; border-top:1px solid var(--line); }.assignment-heading { display:flex; justify-content:space-between; gap:1rem; }.assignment-heading h3 { margin:.35rem 0 .15rem; font-size:.9rem; }.assignment-heading p { margin:0; color:var(--muted); font-size:.75rem; }.recipient-followup { display:grid; grid-template-columns:minmax(9rem,1fr) repeat(auto-fit,minmax(8rem,1fr)); gap:.45rem; align-items:center; border-top:1px solid #edf1ed; padding:.55rem 0; }.recipient-name { display:grid; gap:.15rem; font-size:.75rem; }.recipient-name small { color:var(--muted); }.followup-month { display:grid; gap:.25rem; font-size:.68rem; }.followup-month select { padding:.35rem; }.send-links { display:flex; gap:.5rem; }.send-links a { color:var(--brand); font-size:.7rem; }
+	.activity-card { display:grid; grid-template-columns:3.2rem 1fr; gap:.8rem; padding:.85rem 0; border-top:1px solid var(--line); }.activity-date { height:3rem; display:grid; align-content:center; justify-items:center; border-radius:8px; background:var(--brand-soft); color:var(--brand); }.activity-date strong { font-size:1.1rem; }.activity-date small { font-size:.67rem; }.activity-title { display:flex; justify-content:space-between; gap:.7rem; align-items:start; }.activity-title h3 { margin:0; font-size:.9rem; }.activity-title p { margin:.22rem 0 .45rem; color:var(--muted); font-size:.75rem; }.compact-grid { grid-template-columns:repeat(auto-fit,minmax(10rem,1fr)); margin-top:.65rem; }.activity-body details { margin-top:.5rem; color:var(--muted); font-size:.75rem; }.activity-body details p { margin:.3rem; }.indicator-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(23rem,1fr)); gap:.75rem; }.indicator-card h3 { margin:.55rem 0 .25rem; font-size:.92rem; }.indicator-card>p { margin:.2rem 0 .65rem; color:var(--muted); font-size:.75rem; }.indicator-top { display:flex; flex-wrap:wrap; gap:.4rem; }.indicator-card details { margin:.5rem 0; color:var(--muted); font-size:.73rem; }.month-history { display:grid; grid-template-columns:repeat(auto-fit,minmax(8rem,1fr)); gap:.3rem; padding-top:.5rem; }.month-history span { padding:.35rem; border-radius:5px; background:var(--wash); }.indicator-card .form-grid { margin-top:.65rem; }
+	.evidence-record { border-top:1px solid var(--line); padding:.85rem 0; }.evidence-head { display:flex; justify-content:space-between; gap:1rem; }.evidence-head h3 { margin:.25rem 0; font-size:.9rem; }.evidence-head p,.evidence-record>p { margin:.2rem 0; color:var(--muted); font-size:.75rem; }.linked-items { display:grid; gap:.4rem; margin:.6rem 0; }.linked-items>div { display:grid; grid-template-columns:minmax(12rem,1.3fr) minmax(8rem,.7fr) minmax(10rem,1fr) auto; gap:.4rem; align-items:center; padding:.45rem; background:var(--wash); border-radius:7px; font-size:.72rem; }.files { display:flex; flex-wrap:wrap; gap:.4rem; }.file-link { display:inline-flex; align-items:center; gap:.3rem; border:1px solid var(--line); border-radius:6px; background:#fff; padding:.4rem .5rem; color:var(--brand); cursor:pointer; font:inherit; font-size:.7rem; }.file-link small { color:var(--muted); }.upload-zone { border:1px dashed #a7b9aa; border-radius:9px; padding:1rem; display:grid!important; justify-items:center; color:var(--brand)!important; background:#f8fcf8; }.upload-zone input[type=file] { width:100%; }.file-staged { width:100%; display:grid; grid-template-columns:1fr minmax(12rem,1fr); gap:.5rem; align-items:center; color:var(--muted); font-size:.72rem; }.file-staged input { background:white; }.audit-row { display:grid; grid-template-columns:2rem 1fr auto; gap:.5rem; align-items:center; border-top:1px solid #edf1ed; padding:.5rem 0; }.audit-icon { display:grid; place-items:center; width:1.7rem; height:1.7rem; border-radius:50%; color:var(--brand); background:var(--brand-soft); }.audit-row div { display:grid; gap:.15rem; font-size:.75rem; }.audit-row small,.audit-row time { color:var(--muted); font-size:.68rem; }.analysis-row { padding:.7rem 0; border-top:1px solid var(--line); }.analysis-title { display:flex; align-items:start; gap:.55rem; }.analysis-title div { display:grid; gap:.2rem; }.analysis-title strong { font-size:.77rem; }.analysis-title small { max-width:65rem; color:var(--muted); font-size:.7rem; }.analysis-fields { display:grid; grid-template-columns:minmax(8rem,.5fr) minmax(12rem,1fr) minmax(12rem,1fr) auto; gap:.45rem; margin:.55rem 0 0 2.55rem; align-items:start; }.analysis-paste { width:100%; border:1px solid #cfdad1; border-radius:7px; padding:.6rem; font:inherit; font-size:.78rem; }.norm-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(15rem,1fr)); gap:.55rem; }.norm-cards article { border:1px solid var(--line); border-radius:8px; padding:.65rem; display:grid; gap:.25rem; }.norm-cards strong { font-size:.78rem; }.norm-cards small,.norm-cards p { color:var(--muted); font-size:.7rem; margin:0; }
+	@media(max-width:820px) { .topbar { align-items:flex-start; flex-wrap:wrap; }.global-controls { width:100%; margin-left:3.5rem; }.view-heading { align-items:flex-start; flex-direction:column; }.recipient-row { grid-template-columns:1fr; }.recipient-followup { grid-template-columns:1fr 1fr; }.linked-items>div,.analysis-fields { grid-template-columns:1fr; margin-left:0; }.actions-inline,.button-row { flex-wrap:wrap; }.site-form button { width:100%; }.activity-card { grid-template-columns:2.5rem 1fr; } }
 </style>

@@ -95,8 +95,8 @@ En la ficha SARLAFT, el panel de gestión y soportes permanece visible al recorr
 | `/dashboard/acciones-correctivas/crear` | Alta de una acción. | `acciones-correctivas` | `acciones-correctivas` |
 | `/dashboard/acciones-correctivas/[id]` | Detalle de una acción. | `acciones-correctivas` | `acciones-correctivas` |
 | `/dashboard/acciones-correctivas/editar/[id]` | Edición de una acción. | `acciones-correctivas` | `acciones-correctivas` |
-| `/dashboard/plan-trabajo` | Panel anual HSEQ/PESV con resumen, indicadores, responsables, ocurrencias y soportes. Acepta `planId` y `ocurrenciaId` para abrir una tarea desde un aviso. | `acciones-correctivas` | `plan-trabajo` |
-| `/dashboard/acciones-correctivas/plan-trabajo` | Compatibilidad: redirige al panel independiente y conserva los parámetros de consulta. | `acciones-correctivas` | Redirección |
+| `/dashboard/plan-trabajo` | Centro de evidencias HSEQ/PESV: generalidades, resumen, requisitos, asignaciones, cronograma, cargue e historial de evidencias, indicadores y análisis normativo. Los avisos abren el cronograma con la actividad seleccionada. | `acciones-correctivas` | `hseq` |
+| `/dashboard/acciones-correctivas/plan-trabajo` | Compatibilidad: redirige al Centro de evidencias y convierte identificadores de ocurrencias anteriores en una actividad del cronograma. | `acciones-correctivas` | Redirección |
 | `/dashboard/incidentes` | Accidentes, incidentes y casi accidentes, con plazos e indicadores. | `incidentes` | `incidentes` |
 | `/dashboard/incidentes/[id]` | Detalle de ancho completo en secuencia: reporte agrupado por contexto, personas y gestión; evidencias, investigación (Res. 1401 de 2007), acciones y cierre. | `incidentes` | `incidentes`, `viaticos` |
 | `/dashboard/evaluaciones` | Evaluaciones de conductores con acceso a compartir su QR público, marcado con el sello corporativo. | `evaluaciones` | `evaluaciones` |

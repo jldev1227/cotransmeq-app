@@ -256,10 +256,10 @@ export const MENU_ITEMS: MenuItem[] = [
 	{
 		id: 'plan-trabajo',
 		permissionId: 'acciones-correctivas',
-		label: 'Plan HSEQ/PESV',
-	icon: CalendarCheck,
+		label: 'Centro de evidencias',
+		icon: ShieldCheck,
 		badge: null,
-	href: '/dashboard/plan-trabajo'
+		href: '/dashboard/plan-trabajo'
 	},
 	{
 		id: 'acciones-correctivas',

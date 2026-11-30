@@ -88,9 +88,9 @@
 		<div class="areas-panel__intro">
 			<p class="areas-panel__eyebrow">PERSONAL · HSEQ / PESV</p>
 			<h2>Responsables por área</h2>
-			<p>Estas personas reciben las tareas de su área en la planeación HSEQ/PESV.</p>
-			<a class="areas-panel__plan-link" href="/dashboard/plan-trabajo#responsables"
-				>Volver a la planeación <span aria-hidden="true">→</span></a
+			<p>Gestiona responsables por área para las asignaciones del Centro de evidencias.</p>
+			<a class="areas-panel__plan-link" href="/dashboard/plan-trabajo?tab=asignaciones"
+				>Abrir Centro de evidencias <span aria-hidden="true">→</span></a
 			>
 		</div>
 		<div class="areas-panel__summary" aria-live="polite">
