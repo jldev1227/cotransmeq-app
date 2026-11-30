@@ -759,9 +759,7 @@ const MIN_COLUMNAS = 27;
 // ─── Estilos ──────────────────────────────────────────────────────────
 
 const FMT_COP = '"$"#,##0;[Red]-"$"#,##0';
-/// La base prestacional admite décimas de día.
-const FMT_DIAS_1 = '0.0';
-/// El bono de nivelación admite centésimas y las muestra con dos decimales fijos.
+/// Los días de nivelación y de base se presentan con dos decimales fijos.
 const FMT_DIAS_2 = '0.00';
 /**
  * Las horas van SIN patrón a propósito.
@@ -1761,7 +1759,7 @@ function leyendaPlacas(args: {
 
 	// ── Aviso SOLO si se queda fuera una placa que sí tiene bonos ──────────
 	if (omitidas.length) {
-		nota(`Con bonos y sin columna: ${omitidas.map((p) => p.placa).join(', ')}`);
+		nota(`Bonos no mostrados (límite de ${maxPlacas} columnas): ${omitidas.map((p) => p.placa).join(', ')}`);
 	}
 }
 
@@ -3212,7 +3210,7 @@ function zonaDesprendible(args: {
 		celdaDiasBase = `${L(colDevValor)}${r + 1}`;
 		campo(r, colDevValor, SPAN.DESP_VALOR, {
 			v: hoja.diasAjusteDeducciones ?? '',
-			s: { ...editable(), ht: HorizontalAlign.CENTER, n: { pattern: FMT_DIAS_1 } }
+			s: { ...editable(), ht: HorizontalAlign.CENTER, n: { pattern: FMT_DIAS_2 } }
 		});
 		bind(r, colDevValor, {
 			entityType: 'liquidacion',
