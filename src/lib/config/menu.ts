@@ -256,7 +256,7 @@ export const MENU_ITEMS: MenuItem[] = [
 	{
 		id: 'plan-trabajo',
 		permissionId: 'acciones-correctivas',
-		label: 'Centro de evidencias',
+		label: 'Plan de Trabajo PESV',
 		icon: ShieldCheck,
 		badge: null,
 		href: '/dashboard/plan-trabajo'

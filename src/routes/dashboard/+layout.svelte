@@ -26,6 +26,8 @@
 	let rutaNoEncontrada = $state(false);
 	let tokenCheckInterval: ReturnType<typeof setInterval> | null = null;
 	let bajaAuthStore: (() => void) | undefined;
+	let bajaClasificacionPesv: (() => void) | undefined;
+	let observadorModoAuditoria: ((event: StorageEvent) => void) | undefined;
 
 	// Modal sesión cerrada remotamente
 	let sesionCerradaModal = false;
@@ -142,12 +144,25 @@
 		bajaSesionCerrada = socketManager.on('sesion-cerrada', (data: { motivo: string }) => {
 			mostrarSesionCerrada(data?.motivo || 'Tu sesión fue cerrada por un administrador.');
 		});
+		bajaClasificacionPesv = socketManager.on('pesv:clasificacion-actualizada', () => {
+			if (authState.user?.modo_auditoria_pesv) window.location.reload();
+		});
+		observadorModoAuditoria = (event: StorageEvent) => {
+			if (event.key !== 'transmeralda_user' || !event.newValue) return;
+			try {
+				const nuevoModo = JSON.parse(event.newValue)?.modo_auditoria_pesv === true;
+				if (nuevoModo !== (authState.user?.modo_auditoria_pesv === true)) window.location.reload();
+			} catch { /* Ignora datos de perfil inválidos en otra pestaña. */ }
+		};
+		window.addEventListener('storage', observadorModoAuditoria);
 	});
 
 	onDestroy(() => {
 		if (tokenCheckInterval) clearInterval(tokenCheckInterval);
 		if (sesionCerradaTimer) clearInterval(sesionCerradaTimer);
 		bajaSesionCerrada?.();
+		bajaClasificacionPesv?.();
+		if (observadorModoAuditoria) window.removeEventListener('storage', observadorModoAuditoria);
 		bajaAuthStore?.();
 	});
 

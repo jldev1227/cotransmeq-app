@@ -10,6 +10,7 @@
 	import { authStore } from '$lib/stores/auth';
 	import { toast } from 'svelte-sonner';
 	import FilterDrawer from '$lib/components/ui/FilterDrawer.svelte';
+	import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
 	import BuscadorLista from '$lib/components/listing/BuscadorLista.svelte';
 	import PaginadorLista from '$lib/components/listing/PaginadorLista.svelte';
 	import TablaLista from '$lib/components/listing/TablaLista.svelte';
@@ -19,12 +20,10 @@
 	import ResumenConteos from '$lib/components/listing/ResumenConteos.svelte';
 	import SegmentosFiltro from '$lib/components/listing/SegmentosFiltro.svelte';
 	import { mascota } from '$lib/mascot';
-	import { Eye, EyeOff, Map, Pencil, Route, RotateCcw, Trash2 } from 'lucide-svelte';
+	import { Eye, Map, Pencil, Route, RotateCcw, Trash2 } from 'lucide-svelte';
 	import BarraSeleccion from '$lib/components/listing/BarraSeleccion.svelte';
 	import { confirmarEliminacion } from '$lib/stores/confirm';
 	import {
-		EyeOff as IcoOcultar,
-		Eye as IcoMostrar,
 		Trash2 as IcoPapelera,
 		RotateCcw as IcoRestaurar
 	} from 'lucide-svelte';
@@ -44,7 +43,7 @@
 		type DefinicionesFiltros
 	} from '$lib/listing/filtros';
 
-	type VistaActual = 'ACTIVOS' | 'OCULTOS' | 'PAPELERA';
+	type VistaActual = 'ACTIVOS' | 'PAPELERA';
 	type EstadoConductor =
 		'TODOS' | 'ACTIVO' | 'INACTIVO' | 'VACACIONES' | 'INCAPACITADO' | 'RETIRADO';
 
@@ -66,7 +65,7 @@
 		fecha_ingreso?: string;
 		created_at?: string;
 		deleted_at?: string;
-		oculto?: boolean;
+		mostrar_auditoria?: boolean;
 	}
 
 	/**
@@ -86,7 +85,7 @@
 		q: string;
 		estado: string;
 		sede: string;
-		/** `ACTIVOS` | `OCULTOS` | `PAPELERA`. */
+		/** `ACTIVOS` | `PAPELERA`; las URL con `OCULTOS` se leen como `ACTIVOS`. */
 		vista_lista: string;
 		pagina: number;
 	}
@@ -129,16 +128,18 @@
 	});
 
 	/// Atajos de lectura, para no cambiar todo el marcado de golpe.
-	const vistaActual = $derived(filtros.vista_lista as VistaActual);
+	const vistaActual = $derived(filtros.vista_lista === 'PAPELERA' ? 'PAPELERA' : 'ACTIVOS');
 
 	const isAdmin = $derived(
-		Array.isArray($authStore.user?.area)
+		$authStore.user?.role?.toLowerCase() === 'admin' || $authStore.user?.rol?.toLowerCase() === 'admin' || (Array.isArray($authStore.user?.area)
 			? $authStore.user.area.includes('administracion')
-			: $authStore.user?.area === 'administracion'
+			: $authStore.user?.area === 'administracion')
 	);
 	const isOperaciones = $derived($authStore.user?.area?.includes('operaciones'));
 	const isTalentoHumano = $derived($authStore.user?.area?.includes('talento_humano'));
 	const canAccessSpecialViews = $derived(isAdmin || isOperaciones || isTalentoHumano);
+	const puedeClasificarPesv = $derived(isAdmin || isOperaciones);
+	const modoAuditoriaPesvActivo = $derived($authStore.user?.modo_auditoria_pesv === true);
 
 	// ══════════════════════════════════════════════════════
 	//  URL PARAMS: sincroniza el estado del page con la URL
@@ -318,13 +319,19 @@
 		}
 	};
 
-	const COLUMNAS: ColumnDef<Conductor, any>[] = [
+	const COLUMNAS_BASE: ColumnDef<Conductor, any>[] = [
 		{ id: 'conductor', header: 'Conductor', accessorKey: 'nombre' },
 		{ id: 'sede', header: 'Sede · Cargo', enableSorting: false, size: 180 },
 		{ id: 'contacto', header: 'Contacto', enableSorting: false },
 		{ id: 'estado', header: 'Estado', accessorKey: 'estado', enableSorting: false, size: 150 },
+		{ id: 'mostrar_auditoria', header: 'Mostrar auditoría', enableSorting: false, size: 180 },
 		{ id: 'acciones', header: '', enableSorting: false, size: 150 }
 	];
+	const COLUMNAS = $derived(
+		modoAuditoriaPesvActivo
+			? COLUMNAS_BASE.filter((columna) => columna.id !== 'mostrar_auditoria')
+			: COLUMNAS_BASE
+	);
 
 	const SEGMENTOS_ESTADO = [
 		{ valor: 'TODOS', etiqueta: 'Todos' },
@@ -355,30 +362,21 @@
 		{ clave: 'RETIRADO', etiqueta: 'Retirados', valor: stats.retirados, color: '#ef4444' }
 	]);
 
-	/** Un conductor solo, por la misma vía que las acciones masivas. */
-	function accionIndividual(id: string, accion: 'ocultar' | 'mostrar' | 'restaurar') {
-		conductoresSeleccionados.clear();
-		conductoresSeleccionados.add(id);
-		ejecutarAccionMasiva(accion);
-	}
-
 	async function traerConductores(): Promise<{ items: Conductor[]; total: number }> {
 		const params = {
 			page: filtros.pagina,
 			limit: POR_PAGINA,
 			search: filtros.q,
 			estado: filtros.estado !== 'TODOS' ? filtros.estado : undefined,
-			sede_trabajo: filtros.sede !== 'TODOS' ? filtros.sede : undefined
-	,
+			sede_trabajo: filtros.sede !== 'TODOS' ? filtros.sede : undefined,
+			selector_pesv: puedeClasificarPesv && !$authStore.user?.modo_auditoria_pesv ? '1' : undefined,
 			orden: filtros.orden === 'desc' ? 'desc' : 'asc'
 		};
 
 		const response =
-			filtros.vista_lista === 'OCULTOS'
-				? await conductoresAPI.getOcultos(params)
-				: filtros.vista_lista === 'PAPELERA'
-					? await conductoresAPI.getPapelera(params)
-					: await conductoresAPI.getAll(params);
+			vistaActual === 'PAPELERA'
+				? await conductoresAPI.getPapelera(params)
+				: await conductoresAPI.getAll(params);
 
 		if (!response?.data?.success) {
 			throw new Error('Error en el formato de respuesta del servidor');
@@ -390,7 +388,7 @@
 		/// Las tarjetas de resumen solo se recalculan en la vista sin filtrar:
 		/// con un filtro puesto contarían lo devuelto, no la plantilla real.
 		if (
-			filtros.vista_lista === 'ACTIVOS' &&
+			vistaActual === 'ACTIVOS' &&
 			!filtros.q &&
 			filtros.estado === 'TODOS' &&
 			filtros.sede === 'TODOS'
@@ -445,20 +443,6 @@
 		goto(`/dashboard/conductores/recorridos${query ? `?${query}` : ''}`);
 	}
 
-	/**
-	 * Cambia entre activos, ocultos y papelera.
-	 *
-	 * Los demás filtros se CONSERVAN. Antes se reseteaban salvo que vinieran en
-	 * la URL, pero esa comprobación miraba `$page.url`, que nunca reflejaba lo
-	 * escrito con `history.replaceState`: en la práctica siempre leía la URL de
-	 * carga. Conservarlos es además lo menos sorprendente — si estoy buscando
-	 * «juan» y voy a papelera, quiero los «juan» de papelera.
-	 */
-	function cambiarVista(nuevaVista: VistaActual) {
-		if (filtros.vista_lista === nuevaVista) return;
-		ponerFiltro('vista_lista', nuevaVista);
-	}
-
 	/// Mover a la papelera se confirma: es reversible, pero saca los registros
 	/// de la lista de todos.
 	async function moverAPapelera() {
@@ -474,7 +458,23 @@
 		await ejecutarAccionMasiva('eliminar');
 	}
 
-	async function ejecutarAccionMasiva(accion: 'ocultar' | 'mostrar' | 'eliminar' | 'restaurar') {
+
+	async function guardarMostrarAuditoria(id: string, mostrar: boolean) {
+		try {
+			await conductoresAPI.update(id, { mostrar_auditoria: mostrar });
+			toast.success('Inclusión en PESV actualizada');
+			cargar(true);
+		} catch {
+			toast.error('No se pudo actualizar la inclusión en PESV');
+		}
+	}
+
+	function accionIndividualRestaurar(id: string) {
+		conductoresSeleccionados = new Set([id]);
+		ejecutarAccionMasiva('restaurar');
+	}
+
+	async function ejecutarAccionMasiva(accion: 'eliminar' | 'restaurar') {
 		if (conductoresSeleccionados.size === 0) return;
 
 		const ids = Array.from(conductoresSeleccionados);
@@ -745,28 +745,10 @@
 				{/if}
 			</div>
 
-			<!-- Vistas rápidas: ocultos y papelera -->
+			<!-- La papelera conserva el flujo reversible de retiro. -->
 			{#if canAccessSpecialViews}
 				<button
-					onclick={() => cambiarVista(vistaActual === 'OCULTOS' ? 'ACTIVOS' : 'OCULTOS')}
-					title={vistaActual === 'OCULTOS' ? 'Ver activos' : 'Ver ocultos'}
-					class="btn-icon"
-					style="border-color: {vistaActual === 'OCULTOS'
-						? '#f59e0b'
-						: 'var(--border-default)'}; background-color: {vistaActual === 'OCULTOS'
-						? 'rgba(245,158,11,0.06)'
-						: 'white'}; color: {vistaActual === 'OCULTOS' ? '#b45309' : 'var(--text-muted)'};"
-				>
-					<svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
-						<path
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"
-						/>
-					</svg>
-				</button>
-				<button
-					onclick={() => cambiarVista(vistaActual === 'PAPELERA' ? 'ACTIVOS' : 'PAPELERA')}
+					onclick={() => ponerFiltro('vista_lista', vistaActual === 'PAPELERA' ? 'ACTIVOS' : 'PAPELERA')}
 					title={vistaActual === 'PAPELERA' ? 'Ver activos' : 'Ver papelera'}
 					class="btn-icon"
 					style="border-color: {vistaActual === 'PAPELERA'
@@ -987,6 +969,14 @@
 							color={getEstadoColor(c.estado)}
 							apagado={['INACTIVO', 'RETIRADO'].includes(c.estado?.toUpperCase())}
 						/>
+					{:else if columnaId === 'mostrar_auditoria'}
+						<ToggleSwitch
+							checked={c.mostrar_auditoria === true}
+							label="PESV"
+							ariaLabel={`Incluir ${c.nombre} ${c.apellido} en el PESV`}
+							disabled={!puedeClasificarPesv || vistaActual === 'PAPELERA'}
+							onToggle={(mostrar) => guardarMostrarAuditoria(c.id, mostrar)}
+						/>
 					{:else if columnaId === 'acciones'}
 						<AccionesFila
 							acciones={[
@@ -1010,24 +1000,10 @@
 									onClick: () => goto(`/dashboard/personal/${c.id}?tipo=conductor`)
 								},
 								{
-									id: 'ocultar',
-									etiqueta: 'Ocultar',
-									icono: EyeOff,
-									onClick: () => accionIndividual(c.id, 'ocultar'),
-									oculta: !puedeEditar || vistaActual !== 'ACTIVOS'
-								},
-								{
-									id: 'mostrar',
-									etiqueta: 'Mostrar',
-									icono: Eye,
-									onClick: () => accionIndividual(c.id, 'mostrar'),
-									oculta: !puedeEditar || vistaActual !== 'OCULTOS'
-								},
-								{
 									id: 'restaurar',
 									etiqueta: 'Restaurar',
 									icono: RotateCcw,
-									onClick: () => accionIndividual(c.id, 'restaurar'),
+									onClick: () => accionIndividualRestaurar(c.id),
 									oculta: !puedeEditar || vistaActual !== 'PAPELERA'
 								},
 								{
@@ -1081,12 +1057,7 @@
 			? []
 			: vistaActual === 'PAPELERA'
 				? [{ id: 'restaurar', etiqueta: 'Restaurar', icono: IcoRestaurar, tono: 'primario', onClick: () => ejecutarAccionMasiva('restaurar') }]
-				: [
-						vistaActual === 'OCULTOS'
-							? { id: 'mostrar', etiqueta: 'Mostrar', icono: IcoMostrar, tono: 'primario', onClick: () => ejecutarAccionMasiva('mostrar') }
-							: { id: 'ocultar', etiqueta: 'Ocultar', icono: IcoOcultar, tono: 'neutro', onClick: () => ejecutarAccionMasiva('ocultar') },
-						{ id: 'papelera', etiqueta: 'Mover a papelera', icono: IcoPapelera, tono: 'peligro', onClick: () => moverAPapelera() }
-					]}
+				: [{ id: 'papelera', etiqueta: 'Mover a papelera', icono: IcoPapelera, tono: 'peligro', onClick: () => moverAPapelera() }]}
 	/>
 
 
