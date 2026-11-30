@@ -80,6 +80,8 @@ const CAMPOS_TEXTO = new Set([
 	'periodo_end_vacaciones',
 	'periodo_start_licencia',
 	'periodo_end_licencia',
+	'periodo_start_incapacidad',
+	'periodo_end_incapacidad',
 
 	'aplica_licencia',
 	'aplica_ajuste_parex',
