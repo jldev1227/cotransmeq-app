@@ -37,6 +37,7 @@ export interface User {
 	 * un objeto puede retirar módulos o reducir su nivel, nunca ampliarlo.
 	 */
 	permisos_rutas?: PermisosRutas;
+	modo_auditoria_pesv?: boolean;
 	avatar?: string;
 }
 

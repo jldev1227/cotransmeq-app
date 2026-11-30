@@ -9,6 +9,7 @@
 	import ModalFormVehiculo from '$lib/components/vehiculos/ModalFormVehiculo.svelte';
 	import ModalConfirmDelete from '$lib/components/vehiculos/ModalConfirmDelete.svelte';
 	import FilterDrawer from '$lib/components/ui/FilterDrawer.svelte';
+	import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
 	import BuscadorLista from '$lib/components/listing/BuscadorLista.svelte';
 	import TablaLista from '$lib/components/listing/TablaLista.svelte';
 	import CeldaIdentidad from '$lib/components/listing/CeldaIdentidad.svelte';
@@ -21,8 +22,6 @@
 	import BarraSeleccion from '$lib/components/listing/BarraSeleccion.svelte';
 	import { confirmarEliminacion } from '$lib/stores/confirm';
 	import {
-		EyeOff as IcoOcultar,
-		Eye as IcoMostrar,
 		Trash2 as IcoPapelera,
 		RotateCcw as IcoRestaurar
 	} from 'lucide-svelte';
@@ -54,7 +53,7 @@
 		conductor_id?: string | null;
 		conductores?: { id: string; nombre: string; apellido: string } | null;
 		created_at?: string;
-		oculto?: boolean;
+		mostrar_auditoria?: boolean;
 	}
 
 	/**
@@ -67,7 +66,7 @@
 	interface FiltrosFlota {
 		q: string;
 		estado: string;
-		/** `activos` | `ocultos` | `papelera`: cada una pega a un endpoint. */
+		/** Los vehículos marcados para papelera se pueden restaurar. */
 		vista: string;
 	}
 
@@ -82,7 +81,7 @@
 	const DEFS: DefinicionesFiltros<FiltrosFlota> = {
 		q: texto(),
 		estado: opcion('todos'),
-		vista: opcion('activos')
+		vista: opcion('activos'),
 	};
 
 	const estadoUrl = crearEstadoUrl(DEFS);
@@ -138,7 +137,7 @@
 		await ejecutarAccionMasiva('eliminar');
 	}
 
-	async function ejecutarAccionMasiva(accion: 'ocultar' | 'mostrar' | 'eliminar' | 'restaurar') {
+	async function ejecutarAccionMasiva(accion: 'eliminar' | 'restaurar') {
 		if (vehiculosSeleccionados.size === 0) return;
 
 		const ids = Array.from(vehiculosSeleccionados);
@@ -166,10 +165,12 @@
 	const areasUsuario = $derived(
 		!$authStore.user?.area ? [] : Array.isArray($authStore.user.area) ? $authStore.user.area : [$authStore.user.area]
 	);
-	const isAdmin = $derived(areasUsuario.includes('administracion'));
+	const isAdmin = $derived(areasUsuario.includes('administracion') || String($authStore.user?.role ?? $authStore.user?.rol ?? '').toLowerCase() === 'admin');
 	const isOperaciones = $derived(areasUsuario.includes('operaciones'));
 	const isTalentoHumano = $derived(areasUsuario.includes('talento_humano'));
 	const canAccessSpecialViews = $derived(isAdmin || isOperaciones || isTalentoHumano);
+	const puedeClasificarPesv = $derived(isAdmin || isOperaciones);
+	const modoAuditoriaPesvActivo = $derived($authStore.user?.modo_auditoria_pesv === true);
 
 	// Filtros activos (para chips removibles) — solo los distintos del default
 	const ESTADOS_LABELS: Record<string, string> = {
@@ -178,10 +179,7 @@
 		mantenimiento: 'Mantenimiento',
 		inactivo: 'Inactivo'
 	};
-	const VISTAS_LABELS: Record<string, string> = {
-		ocultos: 'Ocultos',
-		papelera: 'Papelera'
-	};
+	const VISTAS_LABELS: Record<string, string> = { papelera: 'Papelera' };
 
 	const activeFilters = $derived([
 		...(filtros.estado !== 'todos'
@@ -194,7 +192,7 @@
 				]
 			: []),
 		...(filtros.vista !== 'activos'
-			? [{ key: 'vista', label: 'Visibilidad', value: VISTAS_LABELS[filtros.vista] }]
+			? [{ key: 'vista', label: 'Vista', value: VISTAS_LABELS[filtros.vista] }]
 			: []),
 		...(filtros.q.trim() ? [{ key: 'q', label: 'Búsqueda', value: `"${filtros.q.trim()}"` }] : [])
 	]);
@@ -296,12 +294,8 @@
 			return { items: res.data.data || [] };
 		}
 
-		if (filtros.vista === 'ocultos') {
-			const res = await vehiculosAPI.getOcultos();
-			return { items: res.data?.data || res.data || [] };
-		}
-
-		const res = await vehiculosAPI.getAll();
+		const selectorPesv = puedeClasificarPesv && !$authStore.user?.modo_auditoria_pesv;
+		const res = await vehiculosAPI.getAll(selectorPesv ? { selector_pesv: '1' } : undefined);
 		return { items: res.data?.data || res.data || [] };
 	}
 
@@ -366,13 +360,19 @@
 
 	/// Columnas de la lista. Sin `accessorKey` en las de presentación: la
 	/// celda las pinta con el snippet y `TablaLista` no intenta leer un valor.
-	const COLUMNAS: ColumnDef<Vehiculo, any>[] = [
+	const COLUMNAS_BASE: ColumnDef<Vehiculo, any>[] = [
 		{ id: 'vehiculo', header: 'Vehículo', accessorKey: 'placa' },
 		{ id: 'detalle', header: 'Modelo · Clase', enableSorting: false },
 		{ id: 'conductor', header: 'Conductor asignado', enableSorting: false },
 		{ id: 'estado', header: 'Estado', accessorKey: 'estado', enableSorting: false, size: 150 },
+		{ id: 'mostrar_auditoria', header: 'Mostrar auditoría', enableSorting: false, size: 180 },
 		{ id: 'acciones', header: '', enableSorting: false, size: 110 }
 	];
+	const COLUMNAS = $derived(
+		modoAuditoriaPesvActivo
+			? COLUMNAS_BASE.filter((columna) => columna.id !== 'mostrar_auditoria')
+			: COLUMNAS_BASE
+	);
 
 	const SEGMENTOS_ESTADO = [
 		{ valor: 'todos', etiqueta: 'Todos' },
@@ -399,6 +399,17 @@
 	function filtrarPorConteo(clave: string) {
 		if (clave === 'fuera') return;
 		filtros = { ...filtros, estado: filtros.estado === clave ? 'todos' : clave };
+	}
+
+
+	async function guardarMostrarAuditoria(id: string, mostrar: boolean) {
+		try {
+			await vehiculosAPI.update(id, { mostrar_auditoria: mostrar });
+			toast.success('Inclusión en PESV actualizada');
+			cargar(true);
+		} catch {
+			toast.error('No se pudo actualizar la inclusión en PESV');
+		}
 	}
 
 	function openModal(id: string | null = null) {
@@ -475,32 +486,8 @@
 		</div>
 
 		<div class="dir-cabecera-acciones">
-			<!-- Vistas rápidas: ocultos y papelera -->
 			{#if canAccessSpecialViews}
-				<button
-					onclick={() =>
-						(filtros = {
-							...filtros,
-							vista: filtros.vista === 'ocultos' ? 'activos' : 'ocultos'
-						})}
-					title={filtros.vista === 'ocultos' ? 'Ver activos' : 'Ver ocultos'}
-					class="btn-icon"
-					style="border-color: {filtros.vista === 'ocultos'
-						? 'var(--emerald-500)'
-						: 'var(--border-default)'}; background-color: {filtros.vista === 'ocultos'
-						? 'var(--au-tint)'
-						: 'white'}; color: {filtros.vista === 'ocultos'
-						? 'var(--emerald-800)'
-						: 'var(--text-muted)'};"
-				>
-					<svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
-						<path
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"
-						/>
-					</svg>
-				</button>
+			<!-- La papelera conserva la restauración de registros retirados. -->
 				<button
 					onclick={() =>
 						(filtros = {
@@ -601,13 +588,12 @@
 
 				<div class="filter-field">
 					<label for="filtro-visibilidad" class="filter-field-label">
-						Visibilidad
+						Vista
 						{#if filtros.vista !== 'activos'}<span class="filter-field-label-hint">filtrado</span
 							>{/if}
 					</label>
 					<select id="filtro-visibilidad" bind:value={filtros.vista}>
-						<option value="activos">Activos y ocultos</option>
-						<option value="ocultos" disabled={!canAccessSpecialViews}>Solo ocultos</option>
+						<option value="activos">Todos los vehículos</option>
 						<option value="papelera" disabled={!canAccessSpecialViews}>Papelera</option>
 					</select>
 				</div>
@@ -704,6 +690,14 @@
 							color={getStatusColor(v.estado)}
 							apagado={v.estado?.toUpperCase() === 'INACTIVO'}
 						/>
+					{:else if columnaId === 'mostrar_auditoria'}
+						<ToggleSwitch
+							checked={v.mostrar_auditoria === true}
+							label="PESV"
+							ariaLabel={`Incluir ${v.placa} en el PESV`}
+							disabled={!puedeClasificarPesv || filtros.vista === 'papelera'}
+							onToggle={(mostrar) => guardarMostrarAuditoria(v.id, mostrar)}
+						/>
 					{:else if columnaId === 'acciones'}
 						<AccionesFila
 							acciones={[
@@ -762,12 +756,7 @@
 			? []
 			: filtros.vista === 'papelera'
 				? [{ id: 'restaurar', etiqueta: 'Restaurar', icono: IcoRestaurar, tono: 'primario', onClick: () => ejecutarAccionMasiva('restaurar') }]
-				: [
-						filtros.vista === 'ocultos'
-							? { id: 'mostrar', etiqueta: 'Mostrar', icono: IcoMostrar, tono: 'primario', onClick: () => ejecutarAccionMasiva('mostrar') }
-							: { id: 'ocultar', etiqueta: 'Ocultar', icono: IcoOcultar, tono: 'neutro', onClick: () => ejecutarAccionMasiva('ocultar') },
-						{ id: 'papelera', etiqueta: 'Mover a papelera', icono: IcoPapelera, tono: 'peligro', onClick: () => moverAPapelera() }
-					]}
+				: [{ id: 'papelera', etiqueta: 'Mover a papelera', icono: IcoPapelera, tono: 'peligro', onClick: () => moverAPapelera() }]}
 	/>
 
 </div>

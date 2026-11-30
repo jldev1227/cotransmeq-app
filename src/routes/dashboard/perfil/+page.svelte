@@ -8,6 +8,7 @@
 	import { AREA_LABELS, type Area } from '$lib/config/permissions';
 	import ConexionesClaude from '$lib/components/asistente/ConexionesClaude.svelte';
 	import AccesoAppMovil from '$lib/components/perfil/AccesoAppMovil.svelte';
+	import ToggleSwitch from '$lib/components/ui/ToggleSwitch.svelte';
 
 	let user = $authStore.user;
 	let sesion: any = null;
@@ -17,6 +18,7 @@
 	let editingProfile = false;
 	let editTelefono = '';
 	let savingProfile = false;
+	let savingAuditMode = false;
 
 	// Cambio de contraseña
 	let showPasswordForm = false;
@@ -37,6 +39,11 @@
 
 	onMount(async () => {
 		await loadData();
+		const cambioModo = sessionStorage.getItem('modo-auditoria-pesv-actualizado');
+		if (cambioModo) {
+			sessionStorage.removeItem('modo-auditoria-pesv-actualizado');
+			toast.success(cambioModo === 'activo' ? 'Modo auditoría PESV activado' : 'Modo auditoría PESV desactivado');
+		}
 	});
 
 	async function loadData() {
@@ -98,6 +105,24 @@
 			toast.error(err?.response?.data?.error || 'Error al actualizar perfil');
 		} finally {
 			savingProfile = false;
+		}
+	}
+
+
+	async function cambiarModoAuditoria(activar: boolean) {
+		savingAuditMode = true;
+		try {
+			const res = await authAPI.updateProfile({ modo_auditoria_pesv: activar });
+			user = { ...user!, ...res.data };
+			localStorage.setItem('transmeralda_user', JSON.stringify(user));
+			sessionStorage.setItem('modo-auditoria-pesv-actualizado', activar ? 'activo' : 'inactivo');
+			// Recargar vuelve a pedir los datos a cada módulo con la preferencia ya aplicada.
+			window.location.reload();
+		} catch (err: any) {
+			user = { ...user! };
+			toast.error(err?.response?.data?.error || 'No se pudo actualizar el modo de auditoría');
+		} finally {
+			savingAuditMode = false;
 		}
 	}
 
@@ -230,19 +255,19 @@
 			</div>
 			<div class="perfil-hero-acciones">
 				{#if editingProfile}
-					<button type="button" class="perfil-btn-hero" on:click={cancelEditProfile}>Cancelar</button>
+					<button type="button" class="perfil-btn-hero" onclick={cancelEditProfile}>Cancelar</button>
 					<button
 						type="button"
 						class="perfil-btn-hero perfil-btn-hero--solido"
 						disabled={savingProfile}
-						on:click={saveProfile}
+						onclick={saveProfile}
 					>
 						{#if savingProfile}<span class="perfil-spinner perfil-spinner--mini" aria-hidden="true"
 							></span>{/if}
 						Guardar
 					</button>
 				{:else}
-					<button type="button" class="perfil-btn-hero" on:click={startEditProfile}>
+					<button type="button" class="perfil-btn-hero" onclick={startEditProfile}>
 						<svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
 							<path
 								stroke-linecap="round"
@@ -258,6 +283,25 @@
 
 		<div class="perfil-grid" in:fade={{ duration: 300, delay: 80 }}>
 			<div class="perfil-columna">
+				<section class="perfil-card">
+					<header class="perfil-card-cabecera">
+						<span class="perfil-card-icono" aria-hidden="true">✓</span>
+						<h2>Modo auditoría PESV</h2>
+					</header>
+					<p class="perfil-auditoria-descripcion">
+						Al activarlo, la app muestra solo conductores y placas marcados para el PESV, junto con sus datos relacionados. Esta preferencia aplica a tu usuario.
+					</p>
+					<ToggleSwitch
+						checked={user.modo_auditoria_pesv === true}
+						label={user.modo_auditoria_pesv ? 'Activo: solo registros PESV' : 'Desactivado: todos los registros'}
+						ariaLabel="Modo auditoría PESV"
+						disabled={savingAuditMode}
+						size="medium"
+						onToggle={cambiarModoAuditoria}
+					/>
+					{#if savingAuditMode}<span class="perfil-auditoria-estado">Actualizando toda la app…</span>{/if}
+				</section>
+
 				<!-- Contacto -->
 				<section class="perfil-card">
 					<header class="perfil-card-cabecera">
@@ -319,7 +363,7 @@
 						accept="image/*"
 						class="hidden"
 						bind:this={fileInput}
-						on:change={handleFirmaUpload}
+						onchange={handleFirmaUpload}
 					/>
 
 					{#if firmaLoading}
@@ -335,7 +379,7 @@
 								<button
 									type="button"
 									class="btn-secondary"
-									on:click={() => fileInput?.click()}
+									onclick={() => fileInput?.click()}
 									disabled={uploadingFirma}
 								>
 									<svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"
@@ -350,7 +394,7 @@
 								<button
 									type="button"
 									class="btn-secondary perfil-btn-peligro"
-									on:click={handleDeleteFirma}
+									onclick={handleDeleteFirma}
 								>
 									<svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"
 										><path
@@ -367,7 +411,7 @@
 						<button
 							type="button"
 							class="perfil-subir"
-							on:click={() => fileInput?.click()}
+							onclick={() => fileInput?.click()}
 							disabled={uploadingFirma}
 						>
 							{#if uploadingFirma}
@@ -470,7 +514,7 @@
 					</header>
 
 					{#if !showPasswordForm}
-						<button type="button" class="btn-secondary" on:click={() => (showPasswordForm = true)}>
+						<button type="button" class="btn-secondary" onclick={() => (showPasswordForm = true)}>
 							<svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
 								<path
 									stroke-linecap="round"
@@ -495,7 +539,7 @@
 									<button
 										type="button"
 										class="perfil-ojo"
-										on:click={() => (showCurrentPw = !showCurrentPw)}
+										onclick={() => (showCurrentPw = !showCurrentPw)}
 										aria-label={showCurrentPw ? 'Ocultar contraseña' : 'Mostrar contraseña'}
 									>
 										{#if showCurrentPw}
@@ -536,7 +580,7 @@
 									<button
 										type="button"
 										class="perfil-ojo"
-										on:click={() => (showNewPw = !showNewPw)}
+										onclick={() => (showNewPw = !showNewPw)}
 										aria-label={showNewPw ? 'Ocultar contraseña' : 'Mostrar contraseña'}
 									>
 										{#if showNewPw}
@@ -583,7 +627,7 @@
 								<button
 									type="button"
 									class="btn-secondary"
-									on:click={() => {
+									onclick={() => {
 										showPasswordForm = false;
 										currentPassword = '';
 										newPassword = '';
@@ -599,7 +643,7 @@
 										!currentPassword ||
 										!newPassword ||
 										newPassword !== confirmPassword}
-									on:click={handleChangePassword}
+									onclick={handleChangePassword}
 								>
 									{#if savingPassword}<span
 											class="perfil-spinner perfil-spinner--mini"
@@ -824,6 +868,18 @@
 		display: grid;
 		gap: 1.25rem;
 		align-items: start;
+	}
+	.perfil-auditoria-descripcion {
+		margin: 0 0 0.85rem;
+		font-size: 0.82rem;
+		line-height: 1.5;
+		color: var(--text-secondary);
+	}
+	.perfil-auditoria-estado {
+		display: block;
+		margin-top: 0.65rem;
+		font-size: 0.75rem;
+		color: var(--text-muted);
 	}
 	@media (min-width: 1024px) {
 		.perfil-grid {

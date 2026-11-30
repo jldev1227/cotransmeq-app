@@ -281,7 +281,7 @@ export const authAPI = {
 	changePassword: (currentPassword: string, newPassword: string) =>
 		apiClient.put('/api/auth/change-password', { currentPassword, newPassword }),
 
-	updateProfile: (data: { nombre?: string; telefono?: string }) =>
+	updateProfile: (data: { nombre?: string; telefono?: string; modo_auditoria_pesv?: boolean }) =>
 		apiClient.put('/api/auth/update-profile', data),
 
 	getMySession: () => apiClient.get('/api/auth/my-session'),
@@ -311,7 +311,6 @@ export const publicApiClient: AxiosInstance = axios.create({
 
 // Funciones de API para otros módulos
 export const vehiculosAPI = {
-	/// Las fichas ocultas se consultan por la ruta dedicada de Flota y no entran a selectores operativos.
 	getAll: (params?: Record<string, any>) => apiClient.get('/api/vehiculos', { params }),
 	getById: (id: string) => apiClient.get(`/api/vehiculos/${id}`),
 	create: (data: any) => apiClient.post('/api/vehiculos', data),
@@ -319,22 +318,13 @@ export const vehiculosAPI = {
 	delete: (id: string) => apiClient.delete(`/api/vehiculos/${id}`),
 	getDeleted: () => apiClient.get('/api/vehiculos/deleted/list'),
 	/**
-	 * Vehículos ocultos.
-	 *
-	 * La página de flota llamaba a este endpoint con un `fetch` crudo y
-	 * `localStorage.getItem('token')`, saltándose `apiClient` —y con él el
-	 * reintento, la deduplicación de peticiones y el manejo del 401— además de
-	 * usar una clave de token distinta a la del resto de la aplicación.
-	 */
-	getOcultos: () => apiClient.get('/api/vehiculos/ocultos'),
-	/**
 	 * Acciones sobre varios vehículos a la vez.
 	 *
 	 * La página lo llamaba con `fetch` y `localStorage.getItem('token')`, pero
 	 * la clave real es `transmeralda_token`: ese `getItem` devolvía `null` y la
 	 * petición salía con `Authorization: Bearer null`.
 	 */
-	operacionesMasivas: (ids: string[], accion: string) =>
+	operacionesMasivas: (ids: string[], accion: 'eliminar' | 'restaurar') =>
 		apiClient.post('/api/vehiculos/masivo', { ids, accion }),
 	restore: (id: string) => apiClient.post(`/api/vehiculos/${id}/restore`)
 };
@@ -354,15 +344,12 @@ export const conductoresAPI = {
 	},
 	deleteFoto: (id: string) => apiClient.delete(`/api/conductores/${id}/foto`),
 
-	getOcultos: (params?: any) => apiClient.get('/api/conductores/ocultos', { params }),
 	getPapelera: (params?: any) => apiClient.get('/api/conductores/papelera', { params }),
-	ocultar: (id: string, oculto: boolean) =>
-		apiClient.patch(`/api/conductores/${id}/ocultar`, { oculto }),
 	restaurar: (id: string) => apiClient.patch(`/api/conductores/${id}/restaurar`),
 	eliminarPermanente: (id: string, forzar: boolean = false) =>
 		apiClient.delete(`/api/conductores/${id}/permanente`, { data: { forzar } }),
 	getRelaciones: (id: string) => apiClient.get(`/api/conductores/${id}/relaciones`),
-	masivo: (ids: string[], accion: 'ocultar' | 'mostrar' | 'eliminar' | 'restaurar') =>
+	masivo: (ids: string[], accion: 'eliminar' | 'restaurar') =>
 		apiClient.post('/api/conductores/masivo', { ids, accion })
 };
 
@@ -417,7 +404,7 @@ export const clientesAPI = {
 	/** Solo desde la papelera y sin historial; si no, 409 con el motivo. */
 	eliminarPermanente: (id: string) => apiClient.delete(`/api/clientes/${id}/permanente`),
 	/** Ver la nota de `vehiculosAPI.operacionesMasivas`: mismo fallo de token. */
-	operacionesMasivas: (ids: string[], accion: string) =>
+	operacionesMasivas: (ids: string[], accion: 'ocultar' | 'mostrar' | 'eliminar' | 'restaurar') =>
 		apiClient.post('/api/clientes/masivo', { ids, accion })
 };
 
