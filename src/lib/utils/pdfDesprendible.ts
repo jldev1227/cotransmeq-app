@@ -1540,10 +1540,10 @@ export async function construirDocDefinition(
 	// Solo llega desde el canvas de nómina (`desprendible-nomina.ts` la pide
 	// al libro de recorridos). El portal y el enlace firmado no la traen y el
 	// documento sale como antes.
-	// El mismo interruptor que oculta el desglose horario controla esta página;
-	// la primera página y los recargos que paga no dependen de él.
+	// Esta hoja tiene un interruptor distinto al desglose de recargos; ninguno
+	// de los dos altera los importes de la primera página.
 	const controlDias: ControlDias | null = (recargosData as any)?.control_dias ?? null;
-	if (controlDias?.filas?.length && item.mostrar_recargos) {
+	if (controlDias?.filas?.length && item.mostrar_control_dias !== false) {
 		let firmaControl: string | null = null;
 		if (firmas && firmas[0]?.presignedUrl) {
 			try {

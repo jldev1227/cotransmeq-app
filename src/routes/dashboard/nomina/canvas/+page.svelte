@@ -13,7 +13,10 @@
 		type CambioEstado,
 		nominaBorradoresAPI
 	} from '$lib/api/nomina-canvas';
-	import { toggleDesprendibleTablasVisible } from '$lib/api/nomina';
+	import {
+		toggleDesprendibleControlDiasVisible,
+		toggleDesprendibleTablasVisible
+	} from '$lib/api/nomina';
 	import { nominaSheetId } from '$lib/editor/builders/nomina.builder';
 	import {
 		createNominaEngine,
@@ -291,20 +294,20 @@
 			.map((h) => ({ liquidacionId: h.liquidacionId!, nombre: h.nombre }))
 	);
 
-	// ─── Tablas de recargos del desprendible ───────────────
+	// ─── Visibilidad de anexos del desprendible ─────────────
 	/**
-	 * `mostrar_recargos` es NOT NULL con default `true`, así que la ausencia
-	 * del campo —un snapshot viejo, una hoja sin liquidación— se lee como
-	 * encendido: es lo que el desprendible venía haciendo.
+	 * Los snapshots viejos no traen `mostrarControlDias`; leer ambos flags como
+	 * encendidos conserva el aspecto del PDF que se venía generando.
 	 */
-	let hojasConLiquidacion = $derived(
-		(datos?.hojas ?? []).filter((h) => h.liquidacionId)
-	);
-	let hojasSinTablas = $derived(
-		hojasConLiquidacion.filter((h) => h.mostrarRecargos === false)
+	let hojasConLiquidacion = $derived((datos?.hojas ?? []).filter((h) => h.liquidacionId));
+	let hojasSinTablas = $derived(hojasConLiquidacion.filter((h) => h.mostrarRecargos === false));
+	let hojasSinControlDias = $derived(hojasConLiquidacion.filter((h) => h.mostrarControlDias === false));
+	let hojasConAnexoOculto = $derived(
+		hojasConLiquidacion.filter((h) => h.mostrarRecargos === false || h.mostrarControlDias === false)
 	);
 	let tablasEnHojaActiva = $derived(hojaActiva?.mostrarRecargos !== false);
-	let cambiandoTablas = $state(false);
+	let controlDiasEnHojaActiva = $derived(hojaActiva?.mostrarControlDias !== false);
+	let cambiandoVisibilidad = $state(false);
 
 	// ─── Conceptos adicionales ─────────────────────────────
 	/**
@@ -1473,44 +1476,64 @@
 	}
 
 	/**
-	 * Controla las páginas de detalle del desprendible de unas liquidaciones.
+	 * Controla por separado los anexos del desprendible de unas liquidaciones.
 	 *
-	 * Va por REST y no por el socket del canvas aunque `mostrar_recargos` esté
-	 * registrado como `flag` parcheable: no es una celda de la hoja, así que no
-	 * hay nada que repintar, y el endpoint en lote ya existía desde que esto se
-	 * cambiaba desde el listado. Un patch por conductor sobre treinta hojas
-	 * serían treinta idas al servidor para el mismo efecto.
+	 * Va por REST y no por el socket del canvas: son flags de impresión, no
+	 * celdas de la hoja. El endpoint en lote evita una ida al servidor por hoja.
 	 *
 	 * Lo que sí hay que hacer después es soltar la caché de desprendibles: si
 	 * no, la vista previa seguiría dando el PDF con las tablas que se acaban de
 	 * quitar.
 	 */
-	async function cambiarTablasRecargos(ids: string[], visible: boolean, detalle: string) {
-		if (!ids.length || cambiandoTablas) return;
-		cambiandoTablas = true;
-		await conOverlay(
-			visible ? 'Mostrando el desglose' : 'Ocultando el desglose',
-			detalle,
-			async () => {
-				await toggleDesprendibleTablasVisible(ids, visible);
-				limpiarCacheDesprendibles();
-				await loadInicial();
-				const cuantas = ids.length === 1 ? detalle : `${ids.length} desprendibles`;
-				toast.success(
-					visible
-						? `${cuantas}: el desglose vuelve al desprendible.`
-						: `${cuantas}: el desprendible sale sin el desglose.`,
-					{ description: 'No cambia lo que se paga: los recargos siguen en el devengado.' }
-				);
-			}
-		);
-		cambiandoTablas = false;
+	async function cambiarVisibilidadDesprendible(
+		ids: string[],
+		visible: boolean,
+		detalle: string,
+		anexo: 'recargos' | 'controlDias'
+	) {
+		if (!ids.length || cambiandoVisibilidad) return;
+		cambiandoVisibilidad = true;
+		const nombre = anexo === 'recargos' ? 'el desglose de recargos' : 'la planilla de días laborados';
+		try {
+			await conOverlay(
+				`${visible ? 'Mostrando' : 'Ocultando'} ${nombre}`,
+				detalle,
+				async () => {
+					if (anexo === 'recargos') {
+						await toggleDesprendibleTablasVisible(ids, visible);
+					} else {
+						await toggleDesprendibleControlDiasVisible(ids, visible);
+					}
+					limpiarCacheDesprendibles();
+					await loadInicial();
+					const cuantas = ids.length === 1 ? detalle : `${ids.length} desprendibles`;
+					toast.success(
+						visible
+							? `${cuantas}: se imprime ${nombre} en el desprendible.`
+							: `${cuantas}: se oculta ${nombre} del desprendible.`,
+						{
+						description:
+							anexo === 'recargos'
+								? 'No cambia lo que se paga: los recargos siguen sumando en el devengado.'
+								: 'Solo cambia la impresión; no modifica los días registrados ni el pago.'
+						}
+					);
+				}
+			);
+		} finally {
+			cambiandoVisibilidad = false;
+		}
 	}
 
 	function alternarTablasDeLaHoja() {
 		const hoja = hojaActiva;
 		if (!hoja?.liquidacionId) return;
-		void cambiarTablasRecargos([hoja.liquidacionId], !tablasEnHojaActiva, hoja.nombre);
+		void cambiarVisibilidadDesprendible(
+			[hoja.liquidacionId],
+			!tablasEnHojaActiva,
+			hoja.nombre,
+			'recargos'
+		);
 	}
 
 	function tablasEnTodoElPeriodo(visible: boolean) {
@@ -1525,7 +1548,38 @@
 			);
 			return;
 		}
-		void cambiarTablasRecargos(ids, visible, `${ids.length} hojas del periodo`);
+		void cambiarVisibilidadDesprendible(ids, visible, `${ids.length} hojas del periodo`, 'recargos');
+	}
+
+	function alternarControlDiasDeLaHoja() {
+		const hoja = hojaActiva;
+		if (!hoja?.liquidacionId) return;
+		void cambiarVisibilidadDesprendible(
+			[hoja.liquidacionId],
+			!controlDiasEnHojaActiva,
+			hoja.nombre,
+			'controlDias'
+		);
+	}
+
+	function controlDiasEnTodoElPeriodo(visible: boolean) {
+		const ids = hojasConLiquidacion
+			.filter((h) => (h.mostrarControlDias !== false) !== visible)
+			.map((h) => h.liquidacionId!);
+		if (!ids.length) {
+			toast.info(
+				visible
+					? 'Todas las hojas del periodo ya imprimen la planilla de días laborados.'
+					: 'Ninguna hoja del periodo imprime ya la planilla de días laborados.'
+			);
+			return;
+		}
+		void cambiarVisibilidadDesprendible(
+			ids,
+			visible,
+			`${ids.length} hojas del periodo`,
+			'controlDias'
+		);
 	}
 
 	function volver() {
@@ -1584,16 +1638,13 @@
 		},
 		{
 			id: 'tablas-recargos',
-			label: 'Desglose del desprendible',
+			label: 'Anexos del desprendible',
 			hint: hojaActiva?.liquidacionId
-				? tablasEnHojaActiva
-					? `El desprendible de ${hojaActiva.nombre} incluye el desglose de planillas.`
-					: `El desprendible de ${hojaActiva.nombre} sale sin el desglose de planillas.`
-				: 'Decide si el desprendible imprime los desgloses de planillas y recorridos.',
+				? `Recargos: ${tablasEnHojaActiva ? 'visibles' : 'ocultos'} · Días laborados: ${controlDiasEnHojaActiva ? 'visibles' : 'ocultos'}.`
+				: 'Configura por separado el desglose de recargos y la planilla de días laborados.',
 			icon: iconoTablasRecargos,
-			/// Cuántas hojas del periodo salen sin el desglose. Sin esto, apagarlo
-			/// en una hoja y olvidarlo no se ve desde ningún sitio.
-			badge: hojasSinTablas.length || null,
+			/// Cuenta hojas distintas con al menos un anexo oculto, sin duplicarlas si ambos lo están.
+			badge: hojasConAnexoOculto.length || null,
 			panel: panelTablasRecargos,
 			panelWidth: 320,
 			disabled: !!accionEnCurso
@@ -1975,32 +2026,26 @@
 {/snippet}
 
 <!--
-	Panel de las tablas de recargos.
-
-	Dos alcances a la vez a propósito: el conductor que se está mirando y el
-	periodo entero. Cuando un cliente no quiere el desglose no lo quiere para
-	uno, lo quiere para todos; pero el caso de una sola hoja existe —un
-	conductor que pidió su detalle— y obligar a recorrer treinta hojas para
-	eso sería peor que el problema que esto resuelve.
+	Panel de visibilidad de anexos del desprendible.
+	Cada anexo se puede cambiar para la hoja abierta o para todo el periodo.
 -->
 {#snippet panelTablasRecargos()}
 	<div class="trec">
 		<p class="trec-intro">
-			El desprendible incluye el desglose hora a hora de cada planilla en la segunda
-			página. Este interruptor también muestra u oculta la planilla de recorridos
-			con los días laborados. Apagarlo <strong>no cambia lo que se paga</strong>: los
-			recargos siguen sumando en la primera página.
+			Configura por separado los anexos del desprendible: el detalle de horas extra y recargos,
+			y la planilla general de días laborados de Recorridos. Ninguno cambia el pago: los recargos
+			siguen sumando en la primera página.
 		</p>
 
 		<div class="trec-bloque">
-			<span class="trec-titulo">Hoja abierta</span>
+			<span class="trec-titulo">Tablas de recargos · placa, empresa y mes</span>
 			{#if hojaActiva?.liquidacionId}
 				<button
 					type="button"
 					class="trec-fila"
 					role="switch"
 					aria-checked={tablasEnHojaActiva}
-					disabled={cambiandoTablas || !!accionEnCurso}
+					disabled={cambiandoVisibilidad || !!accionEnCurso}
 					onclick={alternarTablasDeLaHoja}
 				>
 					<span class="trec-nombre">{hojaActiva.nombre}</span>
@@ -2009,12 +2054,10 @@
 					</span>
 				</button>
 				<span class="trec-estado">
-					{tablasEnHojaActiva ? 'Imprime el desglose' : 'Sale sin el desglose'}
+					{tablasEnHojaActiva ? 'La hoja abierta imprime estas tablas.' : 'La hoja abierta sale sin estas tablas.'}
 				</span>
 			{:else}
-				<span class="trec-vacio">
-					Este conductor todavía no tiene liquidación en el periodo.
-				</span>
+				<span class="trec-vacio">Este conductor todavía no tiene liquidación en el periodo.</span>
 			{/if}
 		</div>
 
@@ -2026,14 +2069,14 @@
 			<div class="trec-botones">
 				<button
 					type="button"
-					disabled={cambiandoTablas || !!accionEnCurso || !hojasConLiquidacion.length}
+					disabled={cambiandoVisibilidad || !!accionEnCurso || !hojasConLiquidacion.length}
 					onclick={() => tablasEnTodoElPeriodo(false)}
 				>
 					Ocultar en todas
 				</button>
 				<button
 					type="button"
-					disabled={cambiandoTablas || !!accionEnCurso || !hojasConLiquidacion.length}
+					disabled={cambiandoVisibilidad || !!accionEnCurso || !hojasConLiquidacion.length}
 					onclick={() => tablasEnTodoElPeriodo(true)}
 				>
 					Mostrar en todas
@@ -2042,7 +2085,58 @@
 			{#if hojasSinTablas.length}
 				<span class="trec-estado">
 					{hojasSinTablas.length}
-					{hojasSinTablas.length === 1 ? 'hoja sale' : 'hojas salen'} sin el desglose.
+					{hojasSinTablas.length === 1 ? 'hoja sale' : 'hojas salen'} sin las tablas de recargos.
+				</span>
+			{/if}
+		</div>
+
+		<div class="trec-bloque">
+			<span class="trec-titulo">Planilla general de días laborados · Recorridos OP-FR-03</span>
+			{#if hojaActiva?.liquidacionId}
+				<button
+					type="button"
+					class="trec-fila"
+					role="switch"
+					aria-checked={controlDiasEnHojaActiva}
+					disabled={cambiandoVisibilidad || !!accionEnCurso}
+					onclick={alternarControlDiasDeLaHoja}
+				>
+					<span class="trec-nombre">{hojaActiva.nombre}</span>
+					<span class="trec-switch" class:on={controlDiasEnHojaActiva}>
+						<span class="trec-bola"></span>
+					</span>
+				</button>
+				<span class="trec-estado">
+					{controlDiasEnHojaActiva ? 'La planilla de recorridos se imprime.' : 'La planilla de recorridos queda oculta.'}
+				</span>
+			{:else}
+				<span class="trec-vacio">Este conductor todavía no tiene liquidación en el periodo.</span>
+			{/if}
+
+			<span class="trec-titulo">
+				Todo el periodo · {hojasConLiquidacion.length}
+				{hojasConLiquidacion.length === 1 ? 'hoja' : 'hojas'}
+			</span>
+			<div class="trec-botones">
+				<button
+					type="button"
+					disabled={cambiandoVisibilidad || !!accionEnCurso || !hojasConLiquidacion.length}
+					onclick={() => controlDiasEnTodoElPeriodo(false)}
+				>
+					Ocultar en todas
+				</button>
+				<button
+					type="button"
+					disabled={cambiandoVisibilidad || !!accionEnCurso || !hojasConLiquidacion.length}
+					onclick={() => controlDiasEnTodoElPeriodo(true)}
+				>
+					Mostrar en todas
+				</button>
+			</div>
+			{#if hojasSinControlDias.length}
+				<span class="trec-estado">
+					{hojasSinControlDias.length}
+					{hojasSinControlDias.length === 1 ? 'hoja sale' : 'hojas salen'} sin la planilla de días laborados.
 				</span>
 			{/if}
 		</div>

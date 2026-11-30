@@ -296,17 +296,10 @@ export interface HojaNominaDTO {
 	aplicaAjusteParex?: boolean;
 	aplicaAjusteGeopark?: boolean;
 	ajusteRecargosCompletos?: boolean;
-	/**
-	 * Si el desprendible de esta liquidación imprime las páginas de detalle:
-	 * el desglose hora a hora y la planilla de control de días laborados.
-	 *
-	 * Es `mostrar_recargos` de la liquidación y por defecto vale `true`. Se
-	 * cambia desde el carril del canvas y solo afecta al papel: los recargos
-	 * siguen pagándose y sumando al devengado de la primera página.
-	 *
-	 * Ausente en snapshots anteriores al interruptor; ahí vale `true`.
-	 */
+	/** Si esta liquidación imprime las tablas de horas extra y recargos por planilla. */
 	mostrarRecargos?: boolean;
+	/** Si imprime por separado la planilla de control OP-FR-03 de días laborados. */
+	mostrarControlDias?: boolean;
 	/**
 	 * Descanso, disponibilidad, mantenimiento y vacaciones del corte.
 	 *
@@ -3420,6 +3413,13 @@ function zonaDesprendible(args: {
 			FMT_COP
 		);
 
+		campo(r, c0, SPAN.VAC_ROTULO + SPAN.VAC_VALOR, {
+			v: 'Los días incluyen el de inicio. El valor es salario ÷ 30 × días, y cotiza.',
+			s: { ...base(), fs: 8, cl: { rgb: '#6B7280' } }
+		});
+		r++;
+	}
+
 	/**
 	 * PERIODO DE INCAPACIDAD.
 	 *
@@ -3466,13 +3466,6 @@ function zonaDesprendible(args: {
 
 		campo(r, c0, SPAN.VAC_ROTULO + SPAN.VAC_VALOR, {
 			v: 'Los días incluyen el de inicio. El valor usa la regla vigente de nómina.',
-			s: { ...base(), fs: 8, cl: { rgb: '#6B7280' } }
-		});
-		r++;
-	}
-
-		campo(r, c0, SPAN.VAC_ROTULO + SPAN.VAC_VALOR, {
-			v: 'Los días incluyen el de inicio. El valor es salario ÷ 30 × días, y cotiza.',
 			s: { ...base(), fs: 8, cl: { rgb: '#6B7280' } }
 		});
 		r++;
