@@ -4,6 +4,44 @@ const base = '/api/hseq'
 const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
 
 export const hseqApi = {
+  async misActividades(vigencia?: number) {
+    const { data } = await apiClient.get(`${base}/mis-actividades`, { params: { vigencia } })
+    return data.data as any[]
+  },
+  async crearEntregaActividad(seguimientoId: string, observacion?: string) {
+    const { data } = await apiClient.post(`${base}/mis-actividades/${encodeURIComponent(seguimientoId)}/evidencia`, { observacion })
+    return data.data
+  },
+  async crearArchivoActividad(seguimientoId: string, evidenciaId: string, payload: Record<string, unknown>) {
+    const { data } = await apiClient.post(`${base}/mis-actividades/${encodeURIComponent(seguimientoId)}/evidencia/${encodeURIComponent(evidenciaId)}/archivos/presign`, payload)
+    return data.data
+  },
+  async confirmarArchivoActividad(seguimientoId: string, evidenciaId: string, archivoId: string) {
+    const { data } = await apiClient.post(`${base}/mis-actividades/${encodeURIComponent(seguimientoId)}/evidencia/${encodeURIComponent(evidenciaId)}/archivos/${encodeURIComponent(archivoId)}/confirmar`)
+    return data.data
+  },
+  async finalizarEntregaActividad(seguimientoId: string, evidenciaId: string, observacion?: string) {
+    const { data } = await apiClient.post(`${base}/mis-actividades/${encodeURIComponent(seguimientoId)}/evidencia/${encodeURIComponent(evidenciaId)}/finalizar`, { observacion })
+    return data.data
+  },
+  async descargarArchivoActividad(seguimientoId: string, evidenciaId: string, archivoId: string) {
+    const { data } = await apiClient.get(`${base}/mis-actividades/${encodeURIComponent(seguimientoId)}/evidencia/${encodeURIComponent(evidenciaId)}/archivos/${encodeURIComponent(archivoId)}/descargar`)
+    return data.data as { url: string }
+  },
+  async subirEvidenciaAsignada(seguimientoId: string, files: File[], observacion?: string) {
+    const entrega = await this.crearEntregaActividad(seguimientoId, observacion)
+    for (const file of files) {
+      if (file.size > 50 * 1024 * 1024) throw new Error(`${file.name}: el límite es 50 MB.`)
+      const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
+      const checksum = hex(new Uint8Array(digest))
+      const mimeType = file.type || 'application/octet-stream'
+      const ticket = await this.crearArchivoActividad(seguimientoId, entrega.evidencia_id, { nombre_archivo: file.name, mime_type: mimeType, tamano_bytes: file.size, checksum_sha256: checksum })
+      const uploaded = await fetch(ticket.url, { method: 'PUT', headers: ticket.headers, body: file })
+      if (!uploaded.ok) throw new Error(`No se pudo cargar ${file.name} (${uploaded.status}).`)
+      await this.confirmarArchivoActividad(seguimientoId, entrega.evidencia_id, ticket.archivo_id)
+    }
+    return this.finalizarEntregaActividad(seguimientoId, entrega.evidencia_id, observacion)
+  },
   async generalidades() {
     const { data } = await apiClient.get(`${base}/generalidades`)
     return data.data
@@ -87,6 +125,10 @@ export const hseqApi = {
   async asignaciones(vigencia: number) {
     const { data } = await apiClient.get(`${base}/asignaciones`, { params: { vigencia } })
     return data.data as any[]
+  },
+  async sugerenciasAsignacion() {
+    const { data } = await apiClient.get(`${base}/asignaciones/sugerencias`)
+    return data.data as { documentos: string[]; formatos: string[]; solicitantes: string[]; responsables: string[]; codigosFormato: string[] }
   },
   async crearAsignacion(body: Record<string, unknown>) {
     const { data } = await apiClient.post(`${base}/asignaciones`, body)

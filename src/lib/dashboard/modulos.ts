@@ -10,6 +10,7 @@ const EXTRA: Record<string, string> = {
 	sesiones: 'Sesiones',
 	recorridos: 'Recorridos',
 	'mis-formularios': 'Mis formularios',
+	'mis-actividades': 'Mis actividades',
 	contabilidad: 'Contabilidad',
 	directorio: 'Equipo',
 	otros: 'Otros'

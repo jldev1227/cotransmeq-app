@@ -237,6 +237,13 @@ export const MENU_ITEMS: MenuItem[] = [
 		href: '/dashboard/mis-formularios'
 	},
 	{
+		id: 'mis-actividades',
+		label: 'Mis actividades',
+		icon: ListChecks,
+		badge: null,
+		href: '/dashboard/mis-actividades'
+	},
+	{
 		id: 'viaticos',
 		label: 'Viáticos',
 		/// Anticipos a conductores y los gastos con que los legalizan.

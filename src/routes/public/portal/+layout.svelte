@@ -110,6 +110,12 @@
       icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4'
     },
     {
+      path: '/public/portal/actividades',
+      label: 'Mis actividades',
+      shortLabel: 'Actividades',
+      icon: 'M9 11l3 3L22 4M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11'
+    },
+    {
       path: '/public/portal/servicios',
       label: 'Servicios',
       shortLabel: 'Servicios',
