@@ -112,6 +112,7 @@ En la ficha SARLAFT, el panel de gestión y soportes permanece visible al recorr
 | `/dashboard/formularios/envios/[submissionId]` | Detalle de un envío y su documento imprimible. | `formularios` | `formularios-dinamicos` |
 | `/dashboard/mis-formularios` | Formularios asignados al usuario. | `mis-formularios` (general) | `formularios-dinamicos` |
 | `/dashboard/mis-formularios/[assignmentId]` | Diligenciar una asignación, con autoguardado en el servidor cada 2 s. | `mis-formularios` | `formularios-dinamicos` |
+| `/dashboard/mis-actividades` | Entregar soportes mensuales HSEQ/PESV asignados al usuario autenticado. | `mis-actividades` (todas las áreas) | `hseq` |
 
 Los formularios dinámicos tienen su documentación propia en
 [formularios-dinamicos/](./formularios-dinamicos/README_ARQUITECTURA.md) y la

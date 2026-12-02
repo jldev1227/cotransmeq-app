@@ -227,7 +227,7 @@ mismo a todo el mapa.
 
 | Módulo | `full` | `read` | `limited` |
 |---|---|---|---|
-| `dashboard`, `actividad`, `perfil`, `flota`, `conductores`, `clientes`, `mis-formularios` | Todas las áreas asignables | | |
+| `dashboard`, `actividad`, `perfil`, `flota`, `conductores`, `clientes`, `mis-formularios`, `mis-actividades` | Todas las áreas asignables | | |
 | `personal`, `capacitaciones` | Todas las áreas asignables | | |
 | `capacitaciones-gestion` | administración, HSEQ | | |
 | `servicios` | administración, operaciones | HSEQ, talento humano, facturación | |

@@ -146,7 +146,7 @@
 	 *
 	 * Una placa de un solo propietario produce un destinatario —su tercero—,
 	 * pero una placa con varios produce UNO POR COPROPIETARIO: cada uno cobra
-	 * su parte y necesita un correo con SU valor a facturar. Cuando la hoja es
+	 * su parte y necesita un correo con SU valor final. Cuando la hoja es
 	 * multi, el correo único al tercero de la hoja NO se manda: sería un
 	 * segundo correo de la misma placa a alguien que ya está en la lista.
 	 *
@@ -165,8 +165,8 @@
 		correoDefecto: string;
 		/** Total a facturar de la placa, igual al resumen del PDF previo. */
 		totalFacturable: number | null;
-		/** Su parte del reparto. `null` en hojas de un solo propietario. */
-		facturar: number | null;
+		/** Importe final del reparto en el PDF. `null` en hojas de un solo propietario. */
+		valorProporcional: number | null;
 		porcentaje: number | null;
 		/** Pago interno por concepto (abono a crédito): no cobra nadie. */
 		esConcepto: boolean;
@@ -199,7 +199,7 @@
 						terceroId: p.tercero_id,
 						correoDefecto: p.correo ?? '',
 						totalFacturable: reparto.totalFacturable,
-						facturar: p.facturar,
+						valorProporcional: p.neto,
 						porcentaje: p.porcentaje,
 						esConcepto: !p.aplica_retenciones,
 						nota: p.nota
@@ -214,7 +214,7 @@
 					terceroId: h.tercero_id,
 					correoDefecto: h.tercero_correo ?? '',
 					totalFacturable: reparto?.totalFacturable ?? null,
-					facturar: null,
+					valorProporcional: null,
 					porcentaje: null,
 					esConcepto: false,
 					nota: null
@@ -269,7 +269,7 @@
 	const subtitulo = $derived(
 		'Cada destinatario recibe el PDF de la liquidación de su placa' +
 			(placasMulti > 0
-				? ` · ${placasMulti} placa(s) con varios propietarios se despliegan en un correo por propietario, con su valor a facturar`
+				? ` · ${placasMulti} placa(s) con varios propietarios se despliegan en un correo por propietario, con su valor a pagar`
 				: '')
 	);
 
@@ -487,16 +487,16 @@
 		valorFacturablePreview?: number | null
 	): Array<{ etiqueta: string; valor: string }> | undefined {
 		const totalFacturable = valorFacturablePreview ?? d.totalFacturable;
-		if (totalFacturable == null && d.facturar == null) return undefined;
+		if (totalFacturable == null && d.valorProporcional == null) return undefined;
 		const lineas: Array<{ etiqueta: string; valor: string }> = [];
 		if (totalFacturable != null) {
 			lineas.push({ etiqueta: 'VALOR A FACTURAR', valor: COP(totalFacturable) });
 		}
-		if (d.facturar != null) {
+		if (d.valorProporcional != null) {
 			lineas.push({
 				// Un pago interno se abona a un concepto; no se paga a un tercero.
-				etiqueta: d.esConcepto ? 'Valor proporcional' : 'Valor proporcional a facturar',
-				valor: COP(d.facturar)
+				etiqueta: d.esConcepto ? 'Valor proporcional' : 'Valor proporcional a pagar',
+				valor: COP(d.valorProporcional)
 			});
 		}
 		if (d.porcentaje != null) {
@@ -797,8 +797,8 @@
 							<!-- El valor que va en SU correo. Es el preview: se ve antes de
 							     enviar y sale de la misma cuenta que el PDF adjunto. -->
 							<span class="env-facturar">
-								{#if f.destino.facturar != null}
-									<strong>{COP(f.destino.facturar)}</strong>
+								{#if f.destino.valorProporcional != null}
+									<strong>{COP(f.destino.valorProporcional)}</strong>
 									{#if f.destino.porcentaje != null}
 										<em>{f.destino.porcentaje.toFixed(2)}%</em>
 									{/if}
@@ -1072,7 +1072,7 @@
 	}
 	.env-lista li {
 		display: grid;
-		/* La columna del valor a facturar va ANTES del correo: es lo que se
+		/* La columna del valor proporcional va ANTES del correo: es lo que se
 		   comprueba de un vistazo antes de mandar, y al final de la fila
 		   quedaba fuera del campo visual con la casilla de correo abierta. */
 		grid-template-columns: 20px 84px minmax(110px, 0.9fr) 118px minmax(220px, 1.6fr) auto;
