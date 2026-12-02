@@ -82,7 +82,7 @@
 		const moduleId = esRecorridos
 			? 'recorridos'
 			: esCentroEvidencias
-				? 'acciones-correctivas'
+				? 'plan-trabajo'
 				: match[1] ?? 'dashboard';
 
 		const { allowed } = checkAccess(user?.area, moduleId, user?.permisos_rutas, user?.id);

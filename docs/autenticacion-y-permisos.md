@@ -436,3 +436,9 @@ está desactualizada (los dos endpoints ya existen y el uso único se basa en
   `com.transmeralda.conductores`.
 - Su manifiesto web no declara `start_url`.
 - `ingreso-svelte` sí tiene `README-RECUPERACION-PASSWORD.md`.
+
+### Plan de Trabajo PESV
+
+La ruta `/dashboard/plan-trabajo` y su entrada de menú utilizan `plan-trabajo`, separado de Acciones correctivas. `full` permite gestionar; `read` permite consultar, abrir evidencias y exportar ZIP. La consulta fuera de Administración/HSEQ requiere delegación personal explícita. La API vuelve a verificar estos permisos. Entregar actividades propias utiliza `mis-actividades`, no concede edición global.
+
+El dashboard permite editar asignaciones, consultar entregas por periodo, confirmar fecha y descripción de cada archivo y descargar el ZIP con nombres documentales. Un cambio de frecuencia con entregas requiere una nueva asignación. El historial y los destinatarios retirados se conservan. Las observaciones de ajuste se muestran en Mis actividades y el listado se reconcilia al recuperar conexión y periódicamente.

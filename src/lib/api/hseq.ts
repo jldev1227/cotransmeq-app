@@ -1,9 +1,21 @@
 import { apiClient } from './apiClient'
 
 const base = '/api/hseq'
+const enc = encodeURIComponent
+async function json<T>(request: Promise<{ data: { data: T } }>) { return (await request).data.data }
 const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
 
 export const hseqApi = {
+ retirarAsignacion: (id: string) => json<any>(apiClient.delete(`${base}/asignaciones/${enc(id)}`)),
+ actualizarAsignacion: (id: string, body: Record<string, unknown>) => json<any>(apiClient.patch(`${base}/asignaciones/${enc(id)}`, body)),
+ detalleEvidencia: (id: string) => json<any>(apiClient.get(`${base}/evidencias/${enc(id)}/detalle`)),
+ metadatosArchivo: (id: string, body: Record<string, unknown>) => json<any>(apiClient.patch(`${base}/archivos/${enc(id)}/metadatos`, body)),
+ revisarEvidencia: (id: string, body: Record<string, unknown>) => json<any>(apiClient.patch(`${base}/evidencias/${enc(id)}/revision`, body)),
+ descartarArchivo: (id: string, motivo: string) => json<any>(apiClient.post(`${base}/archivos/${enc(id)}/descartar`, { motivo })),
+ async descargarZip(vigencia: number) {
+  const response = await apiClient.get(`${base}/exportar.zip`, { params: { vigencia }, responseType: 'blob', timeout: 180000 });
+  const url = URL.createObjectURL(response.data); const a = document.createElement('a'); a.href = url; a.download = `Evidencias-PESV-${vigencia}.zip`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+ },
   async misActividades(vigencia?: number) {
     const { data } = await apiClient.get(`${base}/mis-actividades`, { params: { vigencia } })
     return data.data as any[]
