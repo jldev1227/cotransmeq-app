@@ -262,7 +262,7 @@ export const MENU_ITEMS: MenuItem[] = [
 	},
 	{
 		id: 'plan-trabajo',
-		permissionId: 'acciones-correctivas',
+		permissionId: 'plan-trabajo',
 		label: 'Plan de Trabajo PESV',
 		icon: ShieldCheck,
 		badge: null,

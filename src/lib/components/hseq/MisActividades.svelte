@@ -64,12 +64,15 @@
 	}
 
 	onMount(() => {
-		const actualizarConexion = () => { sinConexion = !navigator.onLine }
+		const actualizarConexion = () => { sinConexion = !navigator.onLine; if (navigator.onLine) void cargar(); }
 		window.addEventListener('online', actualizarConexion)
 		window.addEventListener('offline', actualizarConexion)
+		const refrescar = () => { if (document.visibilityState === 'visible' && navigator.onLine) void cargar(); };
+		const timer = window.setInterval(refrescar, 15000);
+		document.addEventListener('visibilitychange', refrescar);
 		actualizarConexion()
-		void cargar()
 		return () => {
+			window.clearInterval(timer); document.removeEventListener('visibilitychange', refrescar);
 			window.removeEventListener('online', actualizarConexion)
 			window.removeEventListener('offline', actualizarConexion)
 		}
@@ -150,6 +153,7 @@
 					<div class="card-title"><div><span class="code">{item.asignacion.codigo} · {item.vigencia}</span><h3>{item.asignacion.documento}</h3><p>{item.asignacion.actividad}</p></div><span class={`badge ${item.estado.toLowerCase()}`}>{estadoLabel(item.estado)}</span></div>
 					<div class="meta"><span>{item.periodo_nombre ?? `${meses[item.mes - 1]} ${item.vigencia}`}</span>{#if item.asignacion.frecuencia}<span>{frecuenciaLabel(item.asignacion.frecuencia)}</span>{/if}<span>Entrega: {fecha(item.asignacion.fecha_limite)}</span>{#if item.destinatario.sede_nombre}<span>{item.destinatario.sede_nombre}</span>{/if}</div>
 					{#if item.asignacion.requisitos?.length}<div class="requirement"><strong>Requisitos relacionados</strong>{#each item.asignacion.requisitos as requisito (requisito.codigo)}<span>{requisito.codigo} · {requisito.nombre}</span>{/each}</div>{:else if item.asignacion.requisito}<p class="requirement"><strong>{item.asignacion.requisito.codigo}</strong> · {item.asignacion.requisito.nombre}</p>{/if}
+					{#if item.observacion}<p class="instructions"><strong>{item.estado === 'REQUIERE_AJUSTE' ? 'Corrección solicitada' : 'Observación'}:</strong> {item.observacion}</p>{/if}
 					{#if item.asignacion.instrucciones}<p class="instructions">{item.asignacion.instrucciones}</p>{/if}
 					{#if item.evidencia?.archivos?.length}
 						<div class="files"><strong>Archivos enviados</strong>{#each item.evidencia.archivos as file (file.id)}<button class="file" onclick={() => descargar(item, file)}>{file.nombre_archivo}<span>{Math.max(1, Math.round(file.tamano_bytes / 1024))} KB · Abrir</span></button>{/each}</div>

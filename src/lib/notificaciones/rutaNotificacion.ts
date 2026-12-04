@@ -60,6 +60,8 @@ export function rutaDeNotificacion(n: NotificacionNavegable): RutaNotificacion |
 	/// no hay registro que abrir; el resumen de viáticos muestra el fondo arriba.
 	if (ref === 'viatico_fondo') return { url: '/dashboard/viaticos' };
 	if (ref === 'solicitud_web') return { url: `/dashboard/solicitudes?solicitud=${id}` };
+	if (ref === 'HSEQ_MI_ACTIVIDAD' || ref === 'HSEQ_ASIGNACION') return { url: `/dashboard/mis-actividades?asignacion=${encodeURIComponent(id)}` };
+	if (ref === 'HSEQ_REVISION') return { url: `/dashboard/plan-trabajo?tab=asignaciones&asignacion=${encodeURIComponent(id)}` };
 	if (ref === 'ACCION_CORRECTIVA') return { url: `/dashboard/acciones-correctivas/${id}` };
 	if (n.tipo === 'PLAN_TRABAJO_RECORDATORIO')
 		return { url: '/dashboard/plan-trabajo?tab=cronograma' };

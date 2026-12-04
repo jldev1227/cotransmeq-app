@@ -1,9 +1,21 @@
 import { apiClient } from './apiClient'
 
 const base = '/api/hseq'
+const enc = encodeURIComponent
+async function json<T>(request: Promise<{ data: { data: T } }>) { return (await request).data.data }
 const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
 
 export const hseqApi = {
+ retirarAsignacion: (id: string) => json<any>(apiClient.delete(`${base}/asignaciones/${enc(id)}`)),
+ actualizarAsignacion: (id: string, body: Record<string, unknown>) => json<any>(apiClient.patch(`${base}/asignaciones/${enc(id)}`, body)),
+ detalleEvidencia: (id: string) => json<any>(apiClient.get(`${base}/evidencias/${enc(id)}/detalle`)),
+ metadatosArchivo: (id: string, body: Record<string, unknown>) => json<any>(apiClient.patch(`${base}/archivos/${enc(id)}/metadatos`, body)),
+ revisarEvidencia: (id: string, body: Record<string, unknown>) => json<any>(apiClient.patch(`${base}/evidencias/${enc(id)}/revision`, body)),
+ descartarArchivo: (id: string, motivo: string) => json<any>(apiClient.post(`${base}/archivos/${enc(id)}/descartar`, { motivo })),
+ async descargarZip(vigencia: number) {
+  const response = await apiClient.get(`${base}/exportar.zip`, { params: { vigencia }, responseType: 'blob', timeout: 180000 });
+  const url = URL.createObjectURL(response.data); const a = document.createElement('a'); a.href = url; a.download = `Evidencias-PESV-${vigencia}.zip`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+ },
   async misActividades(vigencia?: number) {
     const { data } = await apiClient.get(`${base}/mis-actividades`, { params: { vigencia } })
     return data.data as any[]
@@ -73,6 +85,35 @@ export const hseqApi = {
   async evidencias(vigencia: number, params: Record<string, unknown> = {}) {
     const { data } = await apiClient.get(`${base}/evidencias`, { params: { vigencia, ...params } })
     return data.data as any[]
+  },
+  async divulgaciones(vigencia: number) {
+    const { data } = await apiClient.get(`${base}/divulgaciones`, { params: { vigencia } })
+    return data.data as any[]
+  },
+  async crearDivulgacion(body: Record<string, unknown>) {
+    const { data } = await apiClient.post(`${base}/divulgaciones`, body)
+    return data.data
+  },
+  async publicarDivulgacion(id: string) {
+    const { data } = await apiClient.post(`${base}/divulgaciones/${encodeURIComponent(id)}/publicar`)
+    return data.data
+  },
+  async cerrarDivulgacion(id: string) {
+    const { data } = await apiClient.post(`${base}/divulgaciones/${encodeURIComponent(id)}/cerrar`)
+    return data.data
+  },
+  async descargarArchivoDivulgacion(id: string, archivoId: string) {
+    const { data } = await apiClient.get(`${base}/divulgaciones/${encodeURIComponent(id)}/archivos/${encodeURIComponent(archivoId)}/descargar`)
+    window.open(data.data.url, '_blank', 'noopener,noreferrer')
+  },
+  async subirArchivoDivulgacion(id: string, file: File) {
+    if (file.size > 50 * 1024 * 1024) throw new Error(`${file.name}: el límite es 50 MB.`)
+    const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
+    const { data: ticket } = await apiClient.post(`${base}/divulgaciones/${encodeURIComponent(id)}/archivos/presign`, { nombre_archivo: file.name, mime_type: file.type || 'application/octet-stream', tamano_bytes: file.size, checksum_sha256: hex(new Uint8Array(digest)) })
+    const response = await fetch(ticket.data.url, { method: 'PUT', headers: ticket.data.headers, body: file })
+    if (!response.ok) throw new Error(`S3 rechazó ${file.name} (${response.status}).`)
+    const { data: confirmation } = await apiClient.post(`${base}/divulgaciones/archivos/${encodeURIComponent(ticket.data.archivo_id)}/confirmar`)
+    return confirmation.data
   },
   async crearEvidencia(body: Record<string, unknown>) {
     const { data } = await apiClient.post(`${base}/evidencias`, body)
