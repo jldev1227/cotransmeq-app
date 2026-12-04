@@ -91,13 +91,13 @@
 			{/if}
 			{#if evidencia.archivos?.length}
 				<section class="gallery" aria-label="Galería de adjuntos">
-					<nav class="gallery-strip" aria-label="Adjuntos de la evidencia">{#each evidencia.archivos as file, index (file.id)}<button class:active={archivoActivo?.id === file.id} class="gallery-thumb" aria-label={`Ver adjunto ${index + 1}: ${file.nombre_archivo}`} onclick={() => archivoActivoId = file.id}>{#if file.mime_type?.startsWith('image/')}<img src={file.url} alt="" />{:else}<span class="file-icon">{file.mime_type === 'application/pdf' ? 'PDF' : file.nombre_archivo.split('.').pop()?.toUpperCase() || 'FILE'}</span>{/if}<small>{file.nombre_archivo}</small></button>{/each}</nav>
+					<nav class="gallery-strip" aria-label="Adjuntos de la evidencia">{#each evidencia.archivos as file, index (file.id)}<button class:active={archivoActivo?.id === file.id} class="gallery-thumb" aria-label={`Ver adjunto ${index + 1}: ${file.nombre_archivo}`} onclick={() => archivoActivoId = file.id}>{#if file.mime_type?.startsWith('image/')}<img src={file.url} alt="" />{:else}<span class="file-icon">{file.mime_type === 'application/pdf' ? 'PDF' : file.nombre_archivo.split('.').pop()?.toUpperCase() || 'FILE'}</span>{/if}</button>{/each}</nav>
 					<div class="gallery-detail">
 						{#if archivoActivo}
 							<div class="gallery-toolbar"><div><strong>{archivoActivo.descripcion_corta || archivoActivo.nombre_archivo}</strong><small>{archivoActivo.nombre_descarga} · {Math.ceil((archivoActivo.tamano_bytes || 0) / 1024)} KB</small></div><span>{evidencia.archivos.findIndex((file: any) => file.id === archivoActivo.id) + 1} / {evidencia.archivos.length}</span><div><button class="secondary" aria-label="Adjunto anterior" onclick={() => navegarArchivo(-1)}>‹</button><button class="secondary" aria-label="Adjunto siguiente" onclick={() => navegarArchivo(1)}>›</button></div></div>
-							<div class="preview">{#if archivoActivo.mime_type?.startsWith('image/')}<img src={archivoActivo.url} alt={archivoActivo.nombre_archivo} />{:else if archivoActivo.mime_type === 'application/pdf'}<iframe title={archivoActivo.nombre_archivo} src={archivoActivo.url}></iframe>{:else}<div class="generic-preview"><span class="file-icon">{archivoActivo.nombre_archivo.split('.').pop()?.toUpperCase() || 'FILE'}</span><strong>{archivoActivo.nombre_archivo}</strong><small>Este formato se descarga para su visualización.</small></div>{/if}</div>
+							<div class="preview">{#if archivoActivo.mime_type?.startsWith('image/')}<img class="evidence-preview-image" src={archivoActivo.url} alt={archivoActivo.nombre_archivo} style="display:block;width:100%!important;height:100%!important;min-width:0;min-height:0;object-fit:contain!important;object-position:center" />{:else if archivoActivo.mime_type === 'application/pdf'}<iframe title={archivoActivo.nombre_archivo} src={archivoActivo.url}></iframe>{:else}<div class="generic-preview"><span class="file-icon">{archivoActivo.nombre_archivo.split('.').pop()?.toUpperCase() || 'FILE'}</span><strong>{archivoActivo.nombre_archivo}</strong><small>Este formato se descarga para su visualización.</small></div>{/if}</div>
 							<div class="actions file-actions"><a href={archivoActivo.url} target="_blank" rel="noopener noreferrer">Abrir original</a><a href={archivoActivo.descarga_url} target="_blank" rel="noopener noreferrer">Descargar</a></div>
-							{#if puedeEditar}<div class="metadata"><label>Fecha real del documento<input type="date" value={archivoActivo.fecha_documento?.slice(0,10) || ''} onchange={(event) => archivoActivo.fecha_documento = event.currentTarget.value} /></label><label>Descripción corta<input maxlength="200" bind:value={archivoActivo.descripcion_corta} placeholder="Acta Asesoría Técnica SST" /></label><button disabled={saving} class="secondary" onclick={() => guardar(archivoActivo)}>Guardar datos</button><label class="replace">Reemplazar<input type="file" disabled={saving} onchange={(event) => reemplazar(archivoActivo, event)} /></label><button disabled={saving} class="secondary" onclick={() => descartar(archivoActivo)}>Descartar adjunto</button></div>{/if}
+							{#if puedeEditar}<div class="metadata"><div class="metadata-fields"><label>Fecha real del documento<input type="date" value={archivoActivo.fecha_documento?.slice(0,10) || ''} onchange={(event) => archivoActivo.fecha_documento = event.currentTarget.value} /></label><label>Descripción corta<input maxlength="200" bind:value={archivoActivo.descripcion_corta} placeholder="Acta Asesoría Técnica SST" /></label></div><div class="metadata-actions"><button disabled={saving} class="secondary" onclick={() => guardar(archivoActivo)}>Guardar datos</button><label class="replace">Reemplazar<input type="file" disabled={saving} onchange={(event) => reemplazar(archivoActivo, event)} /></label><button disabled={saving} class="secondary" onclick={() => descartar(archivoActivo)}>Descartar adjunto</button></div></div>{/if}
 						{/if}
 					</div>
 				</section>
@@ -125,4 +125,68 @@
 	.gallery-toolbar>div:last-child button{min-width:2.4rem;min-height:2.4rem}
 	.file-actions a{display:inline-flex;align-items:center;min-height:2rem;padding:.35rem .6rem;border:1px solid var(--line);border-radius:7px;background:#fff;text-decoration:none}
 	.file-actions a:hover{border-color:var(--brand)}
+
+	/* Composición del visor: herramientas legibles y una vista previa acotada. */
+	.overlay{overflow-y:auto;padding:1.25rem}
+	.dialog{width:min(72rem,calc(100vw - 2.5rem));max-width:72rem;max-height:90dvh;padding:1.25rem;gap:.85rem;overflow:auto;box-shadow:0 24px 70px #071c1733}
+	.gallery{grid-template-columns:minmax(8.5rem,11rem) minmax(0,1fr);align-items:start;gap:1rem;min-height:0}
+	.gallery-strip{order:0;flex-direction:column;max-height:46vh;overflow-x:hidden;overflow-y:auto;padding:.15rem .45rem .15rem 0;border:0;border-right:1px solid var(--line)}
+	.gallery-thumb{flex:initial;grid-template-columns:3.2rem minmax(0,1fr);justify-items:initial;min-height:3.8rem}
+	.gallery-thumb img{width:3.1rem;height:3.1rem}
+	.gallery-thumb small{display:block}
+	.gallery-detail{order:0;grid-template-rows:auto auto auto auto;gap:.65rem}
+	.gallery-toolbar{min-height:2.75rem}
+	.gallery-toolbar>div:first-child{flex:1}
+	.preview{height:clamp(15rem,38vh,24rem);min-height:0;padding:.5rem;background:#f3f7f5}
+	.preview>img{width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain}
+	.preview iframe{width:100%;height:100%;min-height:0}
+	.generic-preview{padding:1rem}
+	.file-actions{gap:.5rem}
+	.file-actions a{display:inline-flex;align-items:center;min-height:2.25rem;padding:.4rem .7rem;border:1px solid var(--line);border-radius:8px;background:#fff;text-decoration:none}
+	.file-actions a:hover{border-color:var(--brand);background:#f5faf7}
+	.metadata{display:grid;gap:.75rem;padding:.8rem 0;border-top:1px solid var(--line)}
+	.metadata-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+	.metadata label{min-width:0;gap:.35rem;font-size:.75rem}
+	.metadata input{width:100%;max-width:none;min-height:2.55rem;padding:.55rem .65rem}
+	.metadata-actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+	.metadata-actions button,.metadata-actions .replace{min-height:2.5rem}
+	.metadata-actions .replace{padding:.48rem .7rem;background:#fff}
+	@media(max-width:760px){
+		.overlay{align-items:flex-start;padding:.6rem}
+		.dialog{width:100%;max-height:calc(100dvh - 1.2rem);padding:.9rem;gap:.7rem;border-radius:13px}
+		.gallery{grid-template-columns:minmax(0,1fr);gap:.6rem}
+		.gallery-detail{order:0}
+		.gallery-strip{order:1;flex-direction:row;max-height:none;overflow-x:auto;overflow-y:hidden;padding:.45rem 0 0;border:0;border-top:1px solid var(--line)}
+		.gallery-thumb{flex:0 0 5.2rem;grid-template-columns:1fr;justify-items:center;min-height:5.2rem}
+		.gallery-thumb img{width:4.3rem;height:4.3rem}
+		.gallery-thumb small{display:none}
+		.preview{height:clamp(14rem,38vh,22rem)}
+		.metadata-fields{grid-template-columns:minmax(0,1fr)}
+		.metadata-actions>*{flex:1 1 auto;justify-content:center}
+		.review-item{grid-template-columns:minmax(0,1fr)}
+	}
+
+	/* Miniaturas más visibles: ocupan el ancho disponible del panel lateral. */
+	.gallery{grid-template-columns:minmax(10rem,13rem) minmax(0,1fr)}
+	.gallery-strip{padding-right:.65rem}
+	.gallery-thumb{display:grid;grid-template-columns:minmax(0,1fr);gap:.25rem;padding:.3rem!important;min-height:0}
+	.gallery-thumb img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:7px}
+	.gallery-thumb .file-icon{width:100%;height:auto;aspect-ratio:4/3;font-size:1rem}
+	@media(max-width:760px){
+		.gallery{grid-template-columns:minmax(0,1fr)}
+		.gallery-thumb{flex:0 0 7.2rem;min-height:7rem}
+		.gallery-thumb img,.gallery-thumb .file-icon{width:6.5rem;height:6.5rem;aspect-ratio:1;object-fit:cover}
+	}
+
+	/* Ajuste final: lateral más compacto y fotografía completa en un marco proporcional. */
+	.gallery{grid-template-columns:minmax(8rem,10rem) minmax(0,1fr)}
+	.preview{height:auto;aspect-ratio:16/10;max-height:46vh;min-height:0}
+	.preview>img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain!important}
+	.preview iframe{width:100%;height:100%;min-height:0}
+	@media(max-width:760px){
+		.gallery{grid-template-columns:minmax(0,1fr)}
+		.preview{height:auto;aspect-ratio:16/10;max-height:50vh}
+	}
+
+	.preview>img.evidence-preview-image{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain!important;object-position:center}
 </style>
