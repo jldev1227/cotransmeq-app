@@ -1089,7 +1089,7 @@ async function ejecutarSubmit(operacion: OutboxOperation): Promise<void> {
 		);
 	}
 
-	const resultado = await portalFormulariosAPI.enviar({
+	const submissionPayload = {
 		clientSubmissionId: draft.clientSubmissionId,
 		assignmentId: draft.assignmentId,
 		versionId: draft.versionId,
@@ -1112,7 +1112,25 @@ async function ejecutarSubmit(operacion: OutboxOperation): Promise<void> {
 			offlineCreated: Boolean(operacion.payload.offlineCreated),
 			platform: navigator.userAgent.slice(0, 60)
 		}
-	});
+	};
+
+	let resultado;
+	try {
+		resultado = await portalFormulariosAPI.enviar(submissionPayload);
+	} catch (reason) {
+		if (!(reason instanceof PortalApiError) || reason.code !== 'ATTACHMENT_NOT_DECLARED') throw reason;
+		const ids = new Set(((reason.details as { noDeclarados?: { attachmentId: string }[] } | null)?.noDeclarados ?? []).map((item) => item.attachmentId));
+		const signatures = submissionPayload.attachments.filter((item) => item.kind === 'SIGNATURE');
+		const remote = await portalFormulariosAPI.borrador(draft.clientSubmissionId);
+		const superseded = remote.submission.attachments.filter((item) =>
+			ids.has(item.id) && item.kind === 'SIGNATURE' &&
+			signatures.some((current) => current.fieldId === (item.metadata?.fieldId) &&
+				(current.occurrenceId ?? null) === (item.metadata?.occurrenceId ?? null))
+		);
+		if (!ids.size || superseded.length !== ids.size) throw reason;
+		for (const item of superseded) await portalFormulariosAPI.descartarAdjunto(item.id);
+		resultado = await portalFormulariosAPI.enviar(submissionPayload);
+	}
 
 	const assignment = await getAssignment(draft.assignmentId);
 
