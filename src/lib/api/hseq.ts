@@ -82,6 +82,10 @@ export const hseqApi = {
     const { data } = await apiClient.post(`${base}/requisitos`, body)
     return data.data
   },
+  async actualizarRequisito(id: string, body: Record<string, unknown>) {
+    const { data } = await apiClient.patch(`${base}/requisitos/${encodeURIComponent(id)}`, body)
+    return data.data
+  },
   async evidencias(vigencia: number, params: Record<string, unknown> = {}) {
     const { data } = await apiClient.get(`${base}/evidencias`, { params: { vigencia, ...params } })
     return data.data as any[]
