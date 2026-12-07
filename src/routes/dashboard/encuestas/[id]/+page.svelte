@@ -11,6 +11,8 @@
 	import EditorEncuesta from '$lib/components/encuestas/EditorEncuesta.svelte';
 	import ResultadosEncuesta from '$lib/components/encuestas/ResultadosEncuesta.svelte';
 	import ConfirmDialog from '$lib/components/ui/ConfirmDialog.svelte';
+	import AudiencePicker from '$lib/components/audiencias/AudiencePicker.svelte';
+	import SeguimientoAudiencia from '$lib/components/audiencias/SeguimientoAudiencia.svelte';
 
 	const id = $derived(page.params.id ?? '');
 	type VistaResultadosEncuesta = 'graficas' | 'respuestas';
@@ -44,7 +46,7 @@
 			titulo: e.titulo, descripcion: e.descripcion, mensaje_final: e.mensaje_final,
 			nombre_modo: e.nombre_modo, correo_modo: e.correo_modo,
 			registrar_origen: e.registrar_origen, politica_origen: e.politica_origen,
-			fecha_cierre: e.fecha_cierre, preguntas: structuredClone(preguntas)
+			fecha_cierre: e.fecha_cierre, audiencia: e.audiencia ?? { modo: 'TODOS' }, preguntas: structuredClone(preguntas)
 		};
 	}
 	function mensaje(e: any): string {
@@ -270,12 +272,14 @@
 
 		{#if encuesta.estado !== 'BORRADOR'}
 			<div class="enlace page-card"><div><span class="enlace-etiqueta">Enlace para compartir</span><code>{encuestasAPI.enlace(encuesta.token)}</code></div><button class="btn-secondary" type="button" title="Copiar enlace" onclick={() => void copiar()}><Copy size={16} /> Copiar</button></div>
+			<SeguimientoAudiencia tipo="ENCUESTA" {id} {puedeGestionar} />
 		{/if}
 
 		{#if vista === 'editor' && !puedeGestionar}
 			<div class="estado-panel page-card">{encuesta.estado === 'BORRADOR' ? 'Esta encuesta está en borrador. Puedes consultar los resultados cuando se publique.' : 'No tienes permiso para editar esta encuesta.'}</div>
 		{:else if vista === 'editor' && puedeGestionar}
 			<EditorEncuesta value={formulario} onChange={editar} />
+			{#if encuesta.estado === 'BORRADOR'}<AudiencePicker value={formulario.audiencia} onChange={(audiencia) => editar({ ...formulario!, audiencia })} disabled={trabajando} />{:else}<div class="aviso-audiencia page-card">La convocatoria se define al publicar y no se puede modificar después. Consulta el padrón y los pendientes en el seguimiento.</div>{/if}
 			<div class="pie-editor page-card"><span class:cambio-pendiente={cambios}><i></i>{cambios ? 'Cambios sin guardar' : 'Todos los cambios están guardados'}{encuesta.estado !== 'BORRADOR' ? ' · Al guardar, los participantes activos recibirán una actualización' : ''}</span><div>
 				{#if encuesta.estado !== 'BORRADOR'}<button type="button" class="btn-secondary" disabled={trabajando} onclick={volverResultados}>Cancelar edición</button>{/if}
 				<button type="button" class="btn-secondary" disabled={trabajando || !cambios} onclick={() => void guardar()}><Save size={16} /> {encuesta.estado === 'BORRADOR' ? 'Guardar borrador' : 'Guardar cambios'}</button>

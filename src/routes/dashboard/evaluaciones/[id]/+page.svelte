@@ -36,6 +36,7 @@
 	import { fetchConSesion } from '$lib/api/fetchConSesion';
 	import { authStore } from '$lib/stores/auth';
 	import { listadoEvaluaciones } from '$lib/stores/volverListado';
+	import SeguimientoAudiencia from '$lib/components/audiencias/SeguimientoAudiencia.svelte';
 
 	interface Evaluacion {
 		id: string;
@@ -124,6 +125,7 @@
 	let qrCompartir: { titulo: string; url: string } | null = null;
 
 	$: evaluacionId = $page.params.id;
+	$: puedeGestionarSeguimiento = !!$authStore.user && authStore.getAccessLevel('evaluaciones') === 'full';
 	$: puntajeMaximo = evaluacion ? evaluacion.preguntas.reduce((s, p) => s + p.puntaje, 0) : 0;
 
 	onMount(() => {
@@ -712,6 +714,8 @@
 			</div>
 		{/if}
 	</header>
+
+	{#if evaluacion}<SeguimientoAudiencia tipo="EVALUACION" id={evaluacionId ?? ''} puedeGestionar={puedeGestionarSeguimiento} />{/if}
 
 	{#if isLoading}
 		<div class="ev-card">

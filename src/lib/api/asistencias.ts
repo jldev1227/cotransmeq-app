@@ -3,6 +3,7 @@ import { browser } from '$app/environment';
 /// Misma base que `apiClient`, con su respaldo: sin `VITE_API_URL` se pedía a
 /// `undefined/api/...`. Las rutas con sesión salen por `fetchConSesion`.
 import { API_BASE as API_URL, fetchConSesion } from './fetchConSesion';
+import type { Audiencia } from './audiencias';
 
 export type TipoEvento =
 	| 'capacitacion'
@@ -26,6 +27,7 @@ export interface FormularioAsistencia {
 	lugar_sede?: string;
 	nombre_instructor?: string;
 	observaciones?: string;
+	audiencia?: Audiencia;
 	token: string;
 	activo: boolean;
 	created_at: string;
@@ -79,6 +81,7 @@ export interface CreateFormularioInput {
 	lugar_sede?: string;
 	nombre_instructor?: string;
 	observaciones?: string;
+	audiencia: Audiencia;
 }
 
 export interface UpdateFormularioInput {

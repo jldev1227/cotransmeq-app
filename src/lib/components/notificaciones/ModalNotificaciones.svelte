@@ -117,6 +117,9 @@
 	/// Las GENERAL se distinguen por su referencia: sin esto, los avisos de
 	/// servicio caían en la campana genérica.
 	const POR_REFERENCIA: Record<string, { icono: ComponentType; tono: Tono; etiqueta: string }> = {
+		MOVIL_ENCUESTA: { icono: ListChecks, tono: 'azul', etiqueta: 'Encuesta móvil' },
+		MOVIL_ASISTENCIA: { icono: CalendarClock, tono: 'verde', etiqueta: 'Asistencia móvil' },
+		MOVIL_EVALUACION: { icono: ClipboardList, tono: 'ambar', etiqueta: 'Evaluación móvil' },
 		servicio: { icono: Route, tono: 'azul', etiqueta: 'Servicio' },
 		extracto: { icono: FilePlus2, tono: 'verde', etiqueta: 'Extracto FUEC' },
 		preoperacional: { icono: ClipboardCheck, tono: 'verde', etiqueta: 'Preoperacional' },

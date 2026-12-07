@@ -61,6 +61,9 @@ export function rutaDeNotificacion(n: NotificacionNavegable): RutaNotificacion |
 	if (ref === 'viatico_fondo') return { url: '/dashboard/viaticos' };
 	if (ref === 'solicitud_web') return { url: `/dashboard/solicitudes?solicitud=${id}` };
 	if (ref === 'HSEQ_MI_ACTIVIDAD' || ref === 'HSEQ_ASIGNACION') return { url: `/dashboard/mis-actividades?asignacion=${encodeURIComponent(id)}` };
+	if (ref === 'MOVIL_ENCUESTA') return { url: `/dashboard/encuestas/${id}` };
+	if (ref === 'MOVIL_ASISTENCIA') return { url: `/dashboard/asistencias/${id}/respuestas` };
+	if (ref === 'MOVIL_EVALUACION') return { url: `/dashboard/evaluaciones/${id}` };
 	if (ref === 'HSEQ_REVISION') return { url: `/dashboard/plan-trabajo?tab=asignaciones&asignacion=${encodeURIComponent(id)}` };
 	if (ref === 'ACCION_CORRECTIVA') return { url: `/dashboard/acciones-correctivas/${id}` };
 	if (n.tipo === 'PLAN_TRABAJO_RECORDATORIO')

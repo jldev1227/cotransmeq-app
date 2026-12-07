@@ -103,7 +103,7 @@
 			const entrada: EncuestaInput = {
 				titulo: 'Encuesta nueva', descripcion: '', mensaje_final: '¡Gracias por compartir tu opinión!',
 				nombre_modo: 'NO', correo_modo: 'NO', registrar_origen: false,
-				politica_origen: 'PERMITIR', fecha_cierre: null, preguntas: []
+				politica_origen: 'PERMITIR', fecha_cierre: null, audiencia: { modo: 'TODOS' }, preguntas: []
 			};
 			const encuesta = await encuestasAPI.crear(entrada);
 			await goto(`/dashboard/encuestas/${encuesta.id}`);
