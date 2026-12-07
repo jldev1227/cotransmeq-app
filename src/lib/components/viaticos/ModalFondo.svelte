@@ -51,7 +51,7 @@
 			if (modo === 'editar' && movimiento) {
 				valor = String(Math.abs(Math.round(movimiento.valor)));
 				nota = movimiento.observaciones ?? '';
-				fechaRecibido = movimiento.fecha_recibido ?? hoyBogota();
+				fechaRecibido = movimiento.fecha_recibido ?? movimiento.fecha_operacion ?? hoyBogota();
 				sentido = movimiento.valor < 0 ? 'restar' : 'sumar';
 			} else {
 				valor = '';
@@ -66,7 +66,7 @@
 		modo === 'ajuste' || (modo === 'editar' && movimiento?.tipo === 'AJUSTE')
 	);
 	const esRecarga = $derived(
-		modo === 'recarga' || (modo === 'editar' && movimiento?.tipo === 'RECARGA')
+		modo === 'recarga' || (modo === 'editar' && !esCorreccion)
 	);
 	const numero = $derived(Number(valor.replace(/\D/g, '')) || 0);
 	const valido = $derived(
@@ -168,7 +168,7 @@
 				</p>
 			{:else}
 				<p class="mf-desc">
-					Cambia el valor o el concepto de este saldo recibido. El saldo del área se recalcula.
+					Cambia el valor, la fecha de recibimiento o el concepto de este saldo. El saldo del área se recalcula.
 				</p>
 			{/if}
 			{#if esCorreccion}

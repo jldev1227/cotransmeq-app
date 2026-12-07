@@ -75,7 +75,9 @@
 			else if (modal.modo === 'editar' && modal.movimiento)
 				fondo = await viaticosFondoAPI.editarMovimiento(modal.movimiento.id, {
 					valor: datos.valor,
-					...(modal.movimiento.tipo === 'RECARGA' ? { fecha_recibido: datos.fecha_recibido } : {}),
+					...(modal.movimiento.tipo !== 'AJUSTE'
+						? { fecha_recibido: datos.fecha_recibido }
+						: {}),
 					observaciones: datos.observaciones || null
 				});
 			else if (modal.modo === 'cierre')
