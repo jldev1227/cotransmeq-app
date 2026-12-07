@@ -16,6 +16,7 @@ import {
 	Calculator,
 	CalendarCheck,
 	ChartPie,
+	CircleHelp,
 	ClipboardPen,
 	FileText,
 	Fuel,
@@ -183,9 +184,8 @@ export const MENU_ITEMS: MenuItem[] = [
 	{
 		id: 'evaluaciones',
 		label: 'Evaluaciones',
-		/// Lista de criterios calificados. Sin portapapeles: ese glifo queda
-		/// para «Mis formularios», que es donde de verdad se diligencia.
-		icon: ListChecks,
+		/// El signo de interrogación identifica las evaluaciones del personal.
+		icon: CircleHelp,
 		badge: null,
 		href: '/dashboard/evaluaciones'
 	},
@@ -230,8 +230,8 @@ export const MENU_ITEMS: MenuItem[] = [
 		 */
 		id: 'mis-formularios',
 		label: 'Mis formularios',
-		/// Portapapeles con PLUMA: aquí se diligencia. `ClipboardCheck` era
-		/// indistinguible del `ClipboardList` de Evaluaciones a este tamaño.
+		/// La pluma comunica diligenciamiento; el interrogante queda para
+		/// «Evaluaciones».
 		icon: ClipboardPen,
 		badge: null,
 		href: '/dashboard/mis-formularios'

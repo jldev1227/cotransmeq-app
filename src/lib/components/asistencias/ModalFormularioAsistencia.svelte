@@ -18,6 +18,8 @@
 		type TipoEvento
 	} from '$lib/api/asistencias';
 	import { TIPOS_EVENTO } from '$lib/asistencias/eventos';
+	import AudiencePicker from '$lib/components/audiencias/AudiencePicker.svelte';
+	import type { Audiencia } from '$lib/api/audiencias';
 
 	interface Props {
 		open: boolean;
@@ -42,6 +44,7 @@
 		lugar_sede: string;
 		nombre_instructor: string;
 		observaciones: string;
+		audiencia: Audiencia;
 	}
 
 	const hoy = () => new Date().toISOString().split('T')[0];
@@ -57,7 +60,8 @@
 			tipo_evento_otro: f?.tipo_evento_otro ?? '',
 			lugar_sede: f?.lugar_sede ?? '',
 			nombre_instructor: f?.nombre_instructor ?? '',
-			observaciones: f?.observaciones ?? ''
+			observaciones: f?.observaciones ?? '',
+			audiencia: f?.audiencia ?? { modo: 'TODOS' }
 		};
 	}
 
@@ -111,7 +115,8 @@
 				tipo_evento_otro: form.tipo_evento === 'otro' ? form.tipo_evento_otro.trim() : undefined,
 				lugar_sede: form.lugar_sede.trim() || undefined,
 				nombre_instructor: form.nombre_instructor.trim() || undefined,
-				observaciones: form.observaciones.trim() || undefined
+				observaciones: form.observaciones.trim() || undefined,
+				audiencia: form.audiencia
 			};
 			const guardado = formulario
 				? await asistenciasAPI.actualizarFormulario(formulario.id, data)
@@ -256,6 +261,11 @@
 					disabled={guardando}
 				></textarea>
 			</Campo>
+			{#if !editando}<div class="audiencia-asistencia"><AudiencePicker value={form.audiencia} onChange={(audiencia) => (form.audiencia = audiencia)} disabled={guardando} /></div>{:else}<p class="nota-audiencia">La convocatoria de un evento creado queda fija para conservar el seguimiento de asistencia.</p>{/if}
 		</div>
 	{/snippet}
 </ModalEntidad>
+
+<style>
+	.audiencia-asistencia{grid-column:1/-1}.nota-audiencia{grid-column:1/-1;margin:0;padding:.75rem 1rem;border-radius:.65rem;background:var(--surface-muted,#f5f8f6);color:var(--text-muted,#66756f);font-size:.8rem}
+</style>

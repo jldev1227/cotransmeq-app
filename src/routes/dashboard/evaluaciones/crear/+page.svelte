@@ -16,6 +16,8 @@
 	import '$lib/components/evaluaciones/evaluaciones.css';
 	import { authHeaders } from '$lib/api/evaluaciones';
 	import { fetchConSesion } from '$lib/api/fetchConSesion';
+	import AudiencePicker from '$lib/components/audiencias/AudiencePicker.svelte';
+	import type { Audiencia } from '$lib/api/audiencias';
 
 	interface Pregunta {
 		texto: string;
@@ -42,6 +44,7 @@
 	let titulo = '';
 	let descripcion = '';
 	let requiere_firma = false;
+	let audiencia: Audiencia = { modo: 'TODOS' };
 	let preguntas: Pregunta[] = [];
 	let isSubmitting = false;
 	let error: string | null = null;
@@ -248,6 +251,7 @@
 					titulo,
 					descripcion: descripcion.trim() || null,
 					requiere_firma,
+					audiencia,
 					preguntas
 				})
 			});
@@ -361,6 +365,8 @@
 				<input bind:checked={requiere_firma} type="checkbox" id="firma" class="ev-switch" />
 			</label>
 		</section>
+
+		<section class="ev-card"><h2 class="ev-card-titulo">Convocatoria<small>Define quién debe completar esta evaluación.</small></h2><AudiencePicker value={audiencia} onChange={(value) => (audiencia = value)} disabled={isSubmitting} /></section>
 
 		<!-- ── Preguntas ── -->
 		<section class="ev-card">

@@ -1,5 +1,6 @@
 import { apiClient } from './apiClient';
 import { API_BASE, fetchConSesion } from './fetchConSesion';
+import type { Audiencia } from './audiencias';
 
 export type TipoPregunta =
 	| 'TEXTO_CORTO' | 'TEXTO_LARGO' | 'OPCION_UNICA' | 'OPCION_MULTIPLE'
@@ -28,6 +29,7 @@ export interface EncuestaInput {
 	registrar_origen: boolean;
 	politica_origen: PoliticaOrigen;
 	fecha_cierre: string | null;
+	audiencia: Audiencia;
 	preguntas: PreguntaEncuesta[];
 }
 export type PropuestaEncuestaIA = Pick<EncuestaInput, 'titulo' | 'descripcion' | 'mensaje_final' | 'preguntas'>;

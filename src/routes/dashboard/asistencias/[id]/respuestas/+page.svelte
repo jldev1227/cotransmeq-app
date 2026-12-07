@@ -51,6 +51,9 @@
 		type RespuestaAsistencia
 	} from '$lib/api/asistencias';
 	import { duracionLegible, etiquetaTipoEvento, fechaEvento } from '$lib/asistencias/eventos';
+	import SeguimientoAudiencia from '$lib/components/audiencias/SeguimientoAudiencia.svelte';
+	import { authStore } from '$lib/stores/auth';
+	import { checkAccess } from '$lib/config/permissions';
 
 	const EMPRESA = 'Cotransmeq';
 	const VERDE = '#079665';
@@ -58,6 +61,7 @@
 	const AZUL = '#2563eb';
 
 	const formularioId = $derived(page.params.id ?? '');
+	const puedeGestionarSeguimiento = $derived.by(() => { const u = $authStore.user; return !!u && checkAccess(u.area, 'asistencias', u.permisos_rutas, u.id).level === 'full'; });
 
 	let formulario = $state<FormularioAsistencia | null>(null);
 	let respuestas = $state<RespuestaAsistencia[]>([]);
@@ -407,6 +411,7 @@
 				</div>
 			{/if}
 		</section>
+		<SeguimientoAudiencia tipo="ASISTENCIA" id={formularioId} puedeGestionar={puedeGestionarSeguimiento} />
 
 		<div class="dir-filtros" in:fly={{ y: 12, duration: 400, delay: 120 }}>
 			<div class="dir-filtros-buscador">
