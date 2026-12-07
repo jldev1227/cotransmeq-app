@@ -458,6 +458,9 @@ export interface MovimientoFondo {
 	valor: number;
 	observaciones: string | null;
 	fecha: string;
+	/** Fecha efectiva de recepción o entrega asociada al movimiento, en YYYY-MM-DD. */
+	fecha_operacion?: string;
+	fecha_recibido: string | null;
 	registrado_por: string | null;
 	/** Saldo recibido o corrección a mano: se puede editar. Lo de anticipos/gastos, no. */
 	editable: boolean;
@@ -527,6 +530,7 @@ export interface ConsolidadoFondo {
 		id: string;
 		tipo: TipoMovimientoFondo;
 		fecha: string;
+		fecha_operacion?: string;
 		detalle: string;
 		entra: number;
 		sale: number;
@@ -548,7 +552,11 @@ export const viaticosFondoAPI = {
 			apiClient.get('/api/viaticos/fondo'),
 			'No se pudo consultar el saldo del área'
 		),
-	registrarSaldo: (input: { valor: number; observaciones?: string | null }) =>
+	registrarSaldo: (input: {
+		valor: number;
+		fecha_recibido: string;
+		observaciones?: string | null;
+	}) =>
 		llamar<FondoViaticos>(
 			apiClient.post('/api/viaticos/fondo/recargas', input),
 			'No se pudo registrar el saldo'
@@ -558,7 +566,10 @@ export const viaticosFondoAPI = {
 			apiClient.post('/api/viaticos/fondo/ajustes', input),
 			'No se pudo corregir el saldo'
 		),
-	editarMovimiento: (id: string, input: { valor: number; observaciones: string | null }) =>
+	editarMovimiento: (
+		id: string,
+		input: { valor: number; fecha_recibido?: string; observaciones: string | null }
+	) =>
 		llamar<FondoViaticos>(
 			apiClient.patch(`/api/viaticos/fondo/movimientos/${id}`, input),
 			'No se pudo editar el movimiento'

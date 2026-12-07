@@ -54,12 +54,17 @@
 
 	const porcentaje = $derived(Math.max(0, Math.min(100, fondo?.porcentaje_restante ?? 0)));
 
-	async function confirmar(datos: { valor: number; observaciones: string }) {
+	async function confirmar(datos: {
+		valor: number;
+		observaciones: string;
+		fecha_recibido: string;
+	}) {
 		if (!modal || !fondo) return;
 		try {
 			if (modal.modo === 'recarga')
 				fondo = await viaticosFondoAPI.registrarSaldo({
 					valor: datos.valor,
+					fecha_recibido: datos.fecha_recibido,
 					observaciones: datos.observaciones || null
 				});
 			else if (modal.modo === 'ajuste')
@@ -70,6 +75,9 @@
 			else if (modal.modo === 'editar' && modal.movimiento)
 				fondo = await viaticosFondoAPI.editarMovimiento(modal.movimiento.id, {
 					valor: datos.valor,
+					...(modal.movimiento.tipo !== 'AJUSTE'
+						? { fecha_recibido: datos.fecha_recibido }
+						: {}),
 					observaciones: datos.observaciones || null
 				});
 			else if (modal.modo === 'cierre')
@@ -287,7 +295,9 @@
 						<span class="fa-mov-detalle">
 							<span class="fa-mov-texto">{detalle(m) || '—'}</span>
 							<span class="fa-mov-meta"
-								>{fechaCorta(m.fecha)}{m.registrado_por ? ` · ${m.registrado_por}` : ''}</span
+				>{fechaCorta(m.fecha_operacion ?? m.fecha)}{m.tipo === 'RECARGA'
+									? ' · recibido'
+									: ''}{m.registrado_por ? ` · ${m.registrado_por}` : ''}</span
 							>
 						</span>
 						<span class="fa-mov-valor" class:fa-mas={m.valor > 0} class:fa-menos={m.valor < 0}

@@ -19,14 +19,31 @@
 		movimiento?: MovimientoFondo | null;
 		oncerrar: () => void;
 		/** Lanza si falla: el modal se queda abierto con lo escrito. */
-		onconfirmar: (datos: { valor: number; observaciones: string }) => Promise<void>;
+		onconfirmar: (datos: {
+			valor: number;
+			observaciones: string;
+			fecha_recibido: string;
+		}) => Promise<void>;
 	}
 	let { open, modo, fondo, movimiento = null, oncerrar, onconfirmar }: Props = $props();
 
 	let valor = $state('');
 	let nota = $state('');
+	let fechaRecibido = $state('');
 	let sentido = $state<'sumar' | 'restar'>('restar');
 	let enviando = $state(false);
+
+	function hoyBogota(): string {
+		const partes = new Intl.DateTimeFormat('en-CA', {
+			timeZone: 'America/Bogota',
+			year: 'numeric',
+			month: '2-digit',
+			day: '2-digit'
+		}).formatToParts(new Date());
+		const parte = (tipo: Intl.DateTimeFormatPartTypes) =>
+			partes.find((p) => p.type === tipo)?.value ?? '';
+		return `${parte('year')}-${parte('month')}-${parte('day')}`;
+	}
 
 	$effect(() => {
 		if (!open) return;
@@ -34,10 +51,12 @@
 			if (modo === 'editar' && movimiento) {
 				valor = String(Math.abs(Math.round(movimiento.valor)));
 				nota = movimiento.observaciones ?? '';
+				fechaRecibido = movimiento.fecha_recibido ?? movimiento.fecha_operacion ?? hoyBogota();
 				sentido = movimiento.valor < 0 ? 'restar' : 'sumar';
 			} else {
 				valor = '';
 				nota = '';
+				fechaRecibido = hoyBogota();
 				sentido = 'restar';
 			}
 		});
@@ -46,9 +65,16 @@
 	const esCorreccion = $derived(
 		modo === 'ajuste' || (modo === 'editar' && movimiento?.tipo === 'AJUSTE')
 	);
+	const esRecarga = $derived(
+		modo === 'recarga' || (modo === 'editar' && !esCorreccion)
+	);
 	const numero = $derived(Number(valor.replace(/\D/g, '')) || 0);
 	const valido = $derived(
-		modo === 'cierre' ? true : numero > 0 && (!esCorreccion || nota.trim().length >= 5)
+		modo === 'cierre'
+			? true
+			: numero > 0 &&
+					(!esCorreccion || nota.trim().length >= 5) &&
+					(!esRecarga || Boolean(fechaRecibido))
 	);
 
 	const TITULO: Record<ModoFondo, string> = {
@@ -63,7 +89,11 @@
 		enviando = true;
 		try {
 			const firmado = esCorreccion && sentido === 'restar' ? -numero : numero;
-			await onconfirmar({ valor: firmado, observaciones: nota.trim() });
+			await onconfirmar({
+				valor: firmado,
+				observaciones: nota.trim(),
+				fecha_recibido: fechaRecibido
+			});
 			oncerrar();
 		} catch {
 			/* quien llama ya avisó con un toast */
@@ -138,7 +168,7 @@
 				</p>
 			{:else}
 				<p class="mf-desc">
-					Cambia el valor o el concepto de este saldo recibido. El saldo del área se recalcula.
+					Cambia el valor, la fecha de recibimiento o el concepto de este saldo. El saldo del área se recalcula.
 				</p>
 			{/if}
 			{#if esCorreccion}
@@ -166,6 +196,18 @@
 				value={numero ? numero.toLocaleString('es-CO') : ''}
 				oninput={formatear}
 			/>
+			{#if esRecarga}
+				<label for="mf-fecha-recibido" class="mf-label"
+					>Fecha de recibimiento / entrega <span>*</span></label
+				>
+				<input
+					id="mf-fecha-recibido"
+					class="de-input"
+					type="date"
+					bind:value={fechaRecibido}
+					required
+				/>
+			{/if}
 			<label for="mf-nota" class="mf-label"
 				>{esCorreccion ? 'Motivo' : 'Nota'}
 				{#if esCorreccion}<span>*</span>{:else}(opcional){/if}</label

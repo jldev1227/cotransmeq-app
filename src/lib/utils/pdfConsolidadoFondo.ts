@@ -43,6 +43,11 @@ function fechaLarga(ymd: string): string {
 	});
 }
 
+function fechaDia(ymd: string): string {
+	const [anio, mes, dia] = ymd.split('-');
+	return `${dia}/${mes}/${anio}`;
+}
+
 export function docConsolidadoFondo(
 	c: ConsolidadoFondo,
 	o: OpcionesConsolidado,
@@ -53,7 +58,8 @@ export function docConsolidadoFondo(
 	const generado = new Date().toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
 
 	const filas = c.movimientos.map((m) => {
-		const { fecha, hora } = fechaHora(m.fecha);
+		const registro = fechaHora(m.fecha);
+		const fechaOperacion = m.fecha_operacion ? fechaDia(m.fecha_operacion) : registro.fecha;
 		const esCierre = m.tipo === 'CIERRE';
 		const fill = esCierre ? FONDO_CIERRE : undefined;
 		const detalle = esCierre
@@ -68,13 +74,21 @@ export function docConsolidadoFondo(
 						: ''
 				]
 			: [
-					m.detalle || '—',
+					m.tipo === 'RECARGA' && m.fecha_operacion
+						? { text: `Saldo recibido el ${fechaOperacion}`, bold: true, color: VERDE }
+						: m.detalle || '—',
 					m.registrado_por
 						? { text: `Registró ${m.registrado_por}`, color: GRIS, fontSize: 7.5 }
 						: ''
 				];
 		return [
-			{ text: `${fecha}\n${hora}`, fillColor: fill, fontSize: 8 },
+			{
+				stack: [
+					{ text: fechaOperacion, bold: true, fontSize: 8 },
+					{ text: `Registro: ${registro.fecha} ${registro.hora}`, color: GRIS, fontSize: 6.5 }
+				],
+				fillColor: fill
+			},
 			{
 				text: TIPO_MOVIMIENTO_LABELS[m.tipo],
 				fillColor: fill,
@@ -224,10 +238,10 @@ export function docConsolidadoFondo(
 				? {
 						table: {
 							headerRows: 1,
-							widths: [52, 64, '*', 62, 62, 66, 66],
+							widths: [78, 64, '*', 62, 62, 66, 66],
 							body: [
 								[
-									'Fecha',
+									'Entrega / recibo',
 									'Movimiento',
 									'Detalle',
 									'Entró',
