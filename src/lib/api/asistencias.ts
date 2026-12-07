@@ -85,6 +85,7 @@ export interface CreateFormularioInput {
 }
 
 export interface UpdateFormularioInput {
+	audiencia?: Audiencia;
 	tematica?: string;
 	objetivo?: string;
 	fecha?: string;

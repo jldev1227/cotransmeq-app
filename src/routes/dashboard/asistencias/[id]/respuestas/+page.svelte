@@ -67,6 +67,7 @@
 	let respuestas = $state<RespuestaAsistencia[]>([]);
 	let cargando = $state(true);
 	let qrCompartir = $state(false);
+	let audienciaVersion = $state(0);
 
 	/// «Asistencias» vuelve al listado con los filtros y la página con los que
 	/// se salió. Se lee al montar: vive en sessionStorage, que el servidor no tiene.
@@ -411,7 +412,7 @@
 				</div>
 			{/if}
 		</section>
-		<SeguimientoAudiencia tipo="ASISTENCIA" id={formularioId} puedeGestionar={puedeGestionarSeguimiento} />
+		{#key audienciaVersion}<SeguimientoAudiencia tipo="ASISTENCIA" id={formularioId} puedeGestionar={puedeGestionarSeguimiento} />{/key}
 
 		<div class="dir-filtros" in:fly={{ y: 12, duration: 400, delay: 120 }}>
 			<div class="dir-filtros-buscador">
@@ -576,7 +577,7 @@
 	open={editando}
 	{formulario}
 	oncerrar={() => (editando = false)}
-	onguardado={(f) => (formulario = { ...formulario, ...f })}
+	onguardado={(f) => { formulario = { ...formulario, ...f }; audienciaVersion += 1; }}
 />
 
 <ModalCompartirQR

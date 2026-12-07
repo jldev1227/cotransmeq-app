@@ -119,7 +119,11 @@
 				audiencia: form.audiencia
 			};
 			const guardado = formulario
-				? await asistenciasAPI.actualizarFormulario(formulario.id, data)
+				? await asistenciasAPI.actualizarFormulario(formulario.id, {
+					...data,
+					audiencia: JSON.stringify(form.audiencia) === JSON.stringify(formulario.audiencia ?? { modo: 'TODOS' })
+						? undefined : form.audiencia
+				})
 				: await asistenciasAPI.crearFormulario(data);
 			toast.success(formulario ? 'Formulario actualizado' : 'Formulario creado');
 			onguardado?.(guardado);
@@ -261,7 +265,8 @@
 					disabled={guardando}
 				></textarea>
 			</Campo>
-			{#if !editando}<div class="audiencia-asistencia"><AudiencePicker value={form.audiencia} onChange={(audiencia) => (form.audiencia = audiencia)} disabled={guardando} /></div>{:else}<p class="nota-audiencia">La convocatoria de un evento creado queda fija para conservar el seguimiento de asistencia.</p>{/if}
+			<div class="audiencia-asistencia"><AudiencePicker value={form.audiencia} onChange={(audiencia) => (form.audiencia = audiencia)} disabled={guardando || (editando && (formulario?._count?.respuestas ?? 0) > 0)} /></div>
+			{#if editando}<p class="nota-audiencia">Puedes cambiar los convocados mientras no haya firmas ni justificaciones registradas.</p>{/if}
 		</div>
 	{/snippet}
 </ModalEntidad>

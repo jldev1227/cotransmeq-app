@@ -10,6 +10,20 @@
 	const completados = $derived((datos?.conteos.RESPONDIDA ?? 0)+(datos?.conteos.ASISTIO ?? 0));
 	const pendientes = $derived((datos?.conteos.PENDIENTE ?? 0)+(datos?.conteos.VENCIDA ?? 0)+(datos?.conteos.NO_ASISTIO ?? 0));
 	const filtrados = $derived((datos?.destinatarios ?? []).filter((p) => !busqueda.trim() || [p.nombre,p.correo,p.sede,...p.areas].some((x) => x?.toLocaleLowerCase().includes(busqueda.trim().toLocaleLowerCase()))));
+	const resumenAudiencia = $derived.by(() => {
+		const audiencia = datos?.audiencia;
+		if (!audiencia || audiencia.modo === 'TODOS') return 'Todos los usuarios';
+		const partes: string[] = [];
+		if (audiencia.administrativos.incluido) {
+			const grupo = audiencia.administrativos;
+			partes.push(grupo.modo === 'AREAS' ? `Administrativos de ${grupo.areas.join(', ')}` : grupo.modo === 'ESPECIFICOS' ? `Administrativos específicos: ${datos?.destinatarios.filter((p) => p.tipo === 'ADMINISTRATIVO').map((p) => p.nombre).join(', ')}` : 'Todos los administrativos');
+		}
+		if (audiencia.conductores.incluido) {
+			const grupo = audiencia.conductores;
+			partes.push(grupo.modo === 'SEDES' ? `Conductores de ${grupo.sedes.join(', ')}` : grupo.modo === 'ESPECIFICOS' ? `Conductores específicos: ${datos?.destinatarios.filter((p) => p.tipo === 'CONDUCTOR').map((p) => p.nombre).join(', ')}` : 'Todos los conductores');
+		}
+		return partes.join(' · ');
+	});
 	async function cargar() { try { datos=await audienciasAPI.seguimiento(tipo,id); error=''; } catch(e:any) { error=e?.message||'No se pudo cargar el seguimiento'; } finally { cargando=false; } }
 	async function justificar(persona: SeguimientoDestinatario) { const motivo=window.prompt(`Motivo para justificar a ${persona.nombre}:`)?.trim(); if(!motivo) return; try { await audienciasAPI.justificar(tipo,id,persona.id,motivo); toast.success('Ausencia justificada'); await cargar(); } catch(e:any) { toast.error(e?.message||'No se pudo justificar'); } }
 	let timer: ReturnType<typeof setInterval>;
@@ -19,7 +33,7 @@
 
 {#if datos?.seguimiento}
 	<section class="seguimiento page-card" aria-label="Seguimiento de participantes">
-		<header><div><span class="eyebrow">SEGUIMIENTO DE PARTICIPANTES</span><h2><Users size={18}/> Quién debe responder</h2><p>El padrón quedó fijado al crear la actividad. Se actualiza cada 30 segundos.</p></div><button type="button" class="btn-secondary" aria-label="Actualizar seguimiento" onclick={() => void cargar()}><RefreshCw size={16}/></button></header>
+		<header><div><span class="eyebrow">SEGUIMIENTO DE PARTICIPANTES</span><h2><Users size={18}/> Quién debe responder</h2><p><strong>Dirigida a:</strong> {resumenAudiencia}</p><p>La lista de convocados se actualiza cada 30 segundos.</p></div><button type="button" class="btn-secondary" aria-label="Actualizar seguimiento" onclick={() => void cargar()}><RefreshCw size={16}/></button></header>
 		<div class="resumen-seguimiento"><article><strong>{datos.total}</strong><span>Convocados</span></article><article><strong>{completados}</strong><span>Completaron</span></article><article><strong>{pendientes}</strong><span>Pendientes o vencidos</span></article><article><strong>{datos.conteos.JUSTIFICADA ?? 0}</strong><span>Justificados</span></article></div>
 		<label class="buscar-seguimiento"><Search size={16}/><input bind:value={busqueda} placeholder="Filtrar por nombre, correo, área o sede" aria-label="Filtrar destinatarios"/></label>
 		{#if cargando}<p class="estado-seguimiento">Cargando destinatarios…</p>{:else if error}<p class="estado-seguimiento error">{error}</p>{:else if filtrados.length===0}<p class="estado-seguimiento">No hay destinatarios que coincidan.</p>{:else}<div class="tabla-seguimiento"><div class="fila-seguimiento encabezado"><span>Persona</span><span>Área / sede</span><span>Estado</span><span>Fecha</span><span></span></div>{#each filtrados as persona (persona.id)}<div class="fila-seguimiento"><span><strong>{persona.nombre}</strong><small>{persona.tipo==='CONDUCTOR'?'Conductor':'Administrativo'}{persona.correo?` · ${persona.correo}`:''}{persona.motivo_justificacion?` · Motivo: ${persona.motivo_justificacion}`:''}</small></span><span>{persona.tipo==='CONDUCTOR'?(persona.sede||'Sin sede'):(persona.areas.join(', ')||'Sin área')}</span><span><i class="estado-chip" class:completo={persona.estado==='RESPONDIDA'||persona.estado==='ASISTIO'} class:pendiente={persona.estado==='PENDIENTE'} class:ausente={persona.estado==='NO_ASISTIO'||persona.estado==='VENCIDA'}>{etiquetas[persona.estado]||persona.estado}</i></span><span>{persona.respondido_at?new Intl.DateTimeFormat('es-CO',{dateStyle:'short',timeStyle:'short'}).format(new Date(persona.respondido_at)):'—'}</span><span>{#if puedeGestionar && ['PENDIENTE','VENCIDA','NO_ASISTIO'].includes(persona.estado)}<button class="btn-link" type="button" onclick={() => void justificar(persona)}>Justificar</button>{/if}</span></div>{/each}</div>{/if}
