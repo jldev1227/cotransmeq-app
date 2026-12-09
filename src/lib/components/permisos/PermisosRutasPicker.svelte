@@ -43,6 +43,7 @@
 	/// porque ese fichero es espejo exacto del backend: meterle texto de UI lo
 	/// haría divergir en el primer retoque de copy.
 	const MODULO_LABELS: Record<string, string> = {
+		dashboard: 'Inicio / dashboard',
 		perfil: 'Mi perfil',
 		flota: 'Flota (placas)',
 		conductores: 'Conductores',
