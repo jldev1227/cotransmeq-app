@@ -62,6 +62,7 @@
 		'liquidaciones-servicios-seccion06': 'Liq. servicios — Sección 06',
 		'liquidaciones-terceros': 'Liq. de terceros',
 		'liquidaciones-terceros-adicionales': 'Liq. terceros — adicionales',
+		'plan-trabajo': 'Plan de Trabajo PESV',
 		certificados: 'Certificados tributarios',
 		contabilidad: 'Contabilidad',
 		terceros: 'Terceros',
@@ -76,6 +77,11 @@
 		limited: 'Limitado',
 		full: 'Completo'
 	};
+	function etiquetaNivel(moduloId: string, nivel: AccessLevel): string {
+		return moduloId === 'plan-trabajo' && nivel === 'limited'
+			? 'Consulta + cargue'
+			: NIVEL_LABELS[nivel];
+	}
 
 	/// `perfil` se excluye de la lista editable: `checkAccess` lo concede siempre,
 	/// incluso con una personalización vacía, así que ofrecer un interruptor sería mentir.
@@ -130,7 +136,7 @@
 						: null
 					: nivelArea;
 			if (!nivel) return [];
-			return [{ label: modulo.label, nivel }];
+			return [{ id: modulo.id, label: modulo.label, nivel }];
 		})
 	);
 
@@ -297,8 +303,8 @@
 						<span class="prp__label">{modulo.label}</span>
 						<span class="prp__base">
 							Área: {nivelArea ? NIVEL_LABELS[nivelArea] : 'Sin acceso'}
-							{#if maximo && maximo !== nivelArea} · máximo asignable: {NIVEL_LABELS[maximo]}{/if}
-							{#if modo === 'rutas'} · efectivo: {efectivo ? NIVEL_LABELS[efectivo] : 'Sin acceso'}{/if}
+							{#if maximo && maximo !== nivelArea} · máximo asignable: {etiquetaNivel(modulo.id, maximo)}{/if}
+							{#if modo === 'rutas'} · efectivo: {efectivo ? etiquetaNivel(modulo.id, efectivo) : 'Sin acceso'}{/if}
 						</span>
 						{#if modulo.descripcion}
 							<span class="prp__desc">{modulo.descripcion}</span>
@@ -327,7 +333,7 @@
 								disabled={!permitido}
 								onclick={() => setNivel(modulo.id, nivel)}
 							>
-								{NIVEL_LABELS[nivel]}
+								{etiquetaNivel(modulo.id, nivel)}
 							</button>
 						{/each}
 					</div>
@@ -355,7 +361,7 @@
 				{#each concedidos as item}
 					<li class="prp__resumen-item">
 						<span class="prp__resumen-modulo">{item.label}</span>
-						<span class="prp__pill prp__pill--{item.nivel}">{NIVEL_LABELS[item.nivel]}</span>
+						<span class="prp__pill prp__pill--{item.nivel}">{etiquetaNivel(item.id, item.nivel)}</span>
 					</li>
 				{/each}
 			</ul>

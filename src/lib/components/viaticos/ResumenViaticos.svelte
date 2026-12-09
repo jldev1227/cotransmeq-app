@@ -22,12 +22,15 @@
 	} from 'chart.js';
 	import { Table2, BarChart3, FileDown } from 'lucide-svelte';
 	import { descargarConsolidadoFondo } from '$lib/utils/pdfConsolidadoFondo';
+	import { filtrarConsolidadoDesdeRecarga } from '$lib/utils/filtrarConsolidadoFondo';
+	import ModalConsolidadoFondo from './ModalConsolidadoFondo.svelte';
 	import {
 		CATEGORIA_LABELS,
 		moneda,
 		viaticosEmpresaAPI,
 		viaticosFondoAPI,
 		type Agrupacion,
+		type ConsolidadoFondo,
 		type ResumenViaticos
 	} from '$lib/api/viaticos';
 
@@ -51,6 +54,10 @@
 	/// Consolidado del saldo del área en el periodo que está filtrado: cada
 	/// movimiento con el saldo que había en ese momento y con cuánto se cerró.
 	let descargando = $state(false);
+	let modalConsolidado = $state(false);
+	let cargandoConsolidado = $state(false);
+	let consolidado = $state<ConsolidadoFondo | null>(null);
+	let rangoConsolidado = $state<{ desde: string; hasta: string } | null>(null);
 	const MESES_LARGO = [
 		'enero',
 		'febrero',
@@ -76,19 +83,37 @@
 			? `${MESES_LARGO[m - 1][0].toUpperCase()}${MESES_LARGO[m - 1].slice(1)} de ${a}`
 			: 'Periodo personalizado';
 	}
-	async function descargarConsolidado() {
-		if (descargando) return;
+	async function abrirConsolidado() {
+		if (modalConsolidado) return;
 		const r = rango;
+		rangoConsolidado = { desde: r.desde, hasta: r.hasta };
+		consolidado = null;
+		modalConsolidado = true;
+		cargandoConsolidado = true;
+		try {
+			consolidado = await viaticosFondoAPI.consolidado({ desde: r.desde, hasta: r.hasta });
+		} catch (error) {
+			modalConsolidado = false;
+			toast.error(error instanceof Error ? error.message : 'No se pudo cargar el consolidado');
+		} finally {
+			cargandoConsolidado = false;
+		}
+	}
+	async function descargarConsolidado(recargaId: string | null) {
+		if (descargando || !consolidado || !rangoConsolidado) return;
 		descargando = true;
 		try {
-			const c = await viaticosFondoAPI.consolidado({ desde: r.desde, hasta: r.hasta });
+			const c = recargaId ? filtrarConsolidadoDesdeRecarga(consolidado, recargaId) : consolidado;
 			const nombre = await descargarConsolidadoFondo(c, {
 				empresa,
 				logo,
 				generadoPor,
-				etiquetaPeriodo: etiquetaRangoPdf(r)
+				etiquetaPeriodo: recargaId
+					? 'Desde el saldo recibido seleccionado'
+					: etiquetaRangoPdf(rangoConsolidado)
 			});
 			toast.success(`Consolidado descargado: ${nombre}`);
+			modalConsolidado = false;
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : 'No se pudo generar el consolidado');
 		} finally {
@@ -316,12 +341,12 @@
 		<button
 			type="button"
 			class="rv-vista rv-pdf"
-			onclick={descargarConsolidado}
-			disabled={descargando}
+			onclick={abrirConsolidado}
+			disabled={cargandoConsolidado || descargando}
 			title="PDF con cada movimiento del saldo del área en este periodo, el saldo en ese momento y con cuánto se cerró cada corte"
 		>
 			<FileDown size={15} />
-			{descargando ? 'Generando…' : 'Consolidado del saldo (PDF)'}
+			Consolidado del saldo (PDF)
 		</button>
 	</div>
 
@@ -484,6 +509,15 @@
 		</div>
 	{/if}
 </section>
+
+<ModalConsolidadoFondo
+	open={modalConsolidado}
+	{consolidado}
+	cargando={cargandoConsolidado}
+	generando={descargando}
+	oncerrar={() => (modalConsolidado = false)}
+	onexportar={descargarConsolidado}
+/>
 
 <style>
 	.rv {

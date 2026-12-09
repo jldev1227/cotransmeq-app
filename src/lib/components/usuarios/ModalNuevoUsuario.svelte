@@ -6,8 +6,10 @@
 	import Campo from '$lib/components/directorio/Campo.svelte';
 	import FormularioUsuario from './FormularioUsuario.svelte';
 	import SelectorAreas from './SelectorAreas.svelte';
+	import PermisosRutasPicker from '$lib/components/permisos/PermisosRutasPicker.svelte';
 	import { apiClient } from '$lib/api/apiClient';
 	import { OPCIONES_VINCULACION } from '$lib/config/personal';
+	import type { AccessLevel } from '$lib/config/permissions';
 
 	/**
 	 * Alta manual: la cuenta queda creada y lista, con la contraseña que
@@ -66,6 +68,8 @@
 	let tipoVinculacion = $state('por_definir');
 	let role = $state('usuario');
 	let areas = $state<string[]>([]);
+	let permisosRutas = $state<Record<string, AccessLevel> | null>(null);
+	let aperturaPermisos = $state(0);
 	let verPassword = $state(false);
 	let error = $state('');
 
@@ -83,6 +87,8 @@
 			tipoVinculacion = 'por_definir';
 			role = 'usuario';
 			areas = [];
+			permisosRutas = null;
+			aperturaPermisos += 1;
 			verPassword = false;
 			error = '';
 		});
@@ -127,7 +133,7 @@
 				tipo_vinculacion: tipoVinculacion,
 				role,
 				area: areas,
-				permisos_rutas: null
+				permisos_rutas: permisosRutas
 			});
 			toast.success(`Usuario ${nombre.trim()} creado`);
 			oncerrar();
@@ -146,7 +152,7 @@
 
 <ModalBase
 	{open}
-	tamano="md"
+	tamano="lg"
 	eyebrow="Alta manual"
 	title="Nuevo usuario"
 	cerrarAlFondo={false}
@@ -244,6 +250,22 @@
 		</Campo>
 
 		<SelectorAreas seleccion={areas} onCambiar={(a) => (areas = a)} requerido />
+		<section class="uf-permisos-iniciales">
+			<h3>Permisos por módulo</h3>
+			<p>Personaliza los módulos antes de crear la cuenta. Una lista personalizada evita que el área conceda accesos adicionales.</p>
+			{#if areas.length}
+				{#key aperturaPermisos}
+					<PermisosRutasPicker
+						idPrefix="nuevo-usuario"
+						{areas}
+						valor={permisosRutas}
+						onchange={(valor) => (permisosRutas = valor)}
+					/>
+				{/key}
+			{:else}
+				<p>Selecciona un área para definir el acceso inicial.</p>
+			{/if}
+		</section>
 	</FormularioUsuario>
 
 	{#snippet pie()}

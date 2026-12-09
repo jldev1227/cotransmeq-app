@@ -308,6 +308,13 @@ Detalles que ya mordieron:
 | [pdfConsolidadoFondo.ts](../src/lib/utils/pdfConsolidadoFondo.ts)                                           | Consolidado del fondo de viáticos de operaciones        | `viaticos/ResumenViaticos` (la página le pasa `logo_nombre.webp`; el valor por defecto del componente aún es el logo del gemelo) |
 | [pdfExtracto.ts](../src/lib/utils/pdfExtracto.ts) + [pdfExtractoDoc.ts](../src/lib/utils/pdfExtractoDoc.ts) | Extracto de contrato FUEC (OP-FR-04)                    | `dashboard/extractos`                                                                                                            |
 
+El consolidado del fondo abre un modal antes de descargar. Se puede incluir todo el periodo o
+seleccionar saldos recibidos consecutivos, del más reciente hacia atrás. En este último caso el
+PDF empieza exactamente en el movimiento de la recarga más antigua seleccionada, incluye los
+movimientos posteriores y conserva como saldo inicial el saldo que había justo antes de ella. El
+resumen y los cierres se recalculan para las filas incluidas; la fecha de recibimiento se muestra
+separada de la fecha de registro.
+
 ## Extractos FUEC y QR
 
 [pdfExtractoDoc.ts](../src/lib/utils/pdfExtractoDoc.ts) describe la hoja (página

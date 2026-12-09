@@ -439,6 +439,6 @@ está desactualizada (los dos endpoints ya existen y el uso único se basa en
 
 ### Plan de Trabajo PESV
 
-La ruta `/dashboard/plan-trabajo` y su entrada de menú utilizan `plan-trabajo`, separado de Acciones correctivas. `full` permite gestionar; `read` permite consultar, abrir evidencias y exportar ZIP. La consulta fuera de Administración/HSEQ requiere delegación personal explícita. La API vuelve a verificar estos permisos. Entregar actividades propias utiliza `mis-actividades`, no concede edición global.
+La ruta `/dashboard/plan-trabajo` y su entrada de menú utilizan `plan-trabajo`, separado de Acciones correctivas. `full` permite gestionar; `read` permite consultar, abrir evidencias y exportar ZIP. `limited` permite lo mismo y además crear evidencias y cargar archivos en evidencias propias; no permite editar requisitos o asignaciones, cambiar veredictos, revisar ni descartar archivos de terceros. La consulta fuera de Administración/HSEQ requiere delegación personal explícita. La API vuelve a verificar estos permisos. Entregar actividades propias utiliza `mis-actividades`, no concede edición global.
 
 El dashboard permite editar asignaciones, consultar entregas por periodo, confirmar fecha y descripción de cada archivo y descargar el ZIP con nombres documentales. Un cambio de frecuencia con entregas requiere una nueva asignación. El historial y los destinatarios retirados se conservan. Las observaciones de ajuste se muestran en Mis actividades y el listado se reconcilia al recuperar conexión y periódicamente.
