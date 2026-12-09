@@ -32,15 +32,19 @@ export const hseqApi = {
     const { data } = await apiClient.post(`${base}/mis-actividades/${encodeURIComponent(seguimientoId)}/evidencia/${encodeURIComponent(evidenciaId)}/archivos/${encodeURIComponent(archivoId)}/confirmar`)
     return data.data
   },
-  async finalizarEntregaActividad(seguimientoId: string, evidenciaId: string, observacion?: string) {
-    const { data } = await apiClient.post(`${base}/mis-actividades/${encodeURIComponent(seguimientoId)}/evidencia/${encodeURIComponent(evidenciaId)}/finalizar`, { observacion })
+  async finalizarEntregaActividad(seguimientoId: string, evidenciaId: string, observacion?: string, actualizar = false) {
+    const { data } = await apiClient.post(`${base}/mis-actividades/${encodeURIComponent(seguimientoId)}/evidencia/${encodeURIComponent(evidenciaId)}/finalizar`, { observacion, actualizar })
+    return data.data
+  },
+  async retirarArchivoActividad(seguimientoId: string, evidenciaId: string, archivoId: string) {
+    const { data } = await apiClient.post(`${base}/mis-actividades/${encodeURIComponent(seguimientoId)}/evidencia/${encodeURIComponent(evidenciaId)}/archivos/${encodeURIComponent(archivoId)}/retirar`)
     return data.data
   },
   async descargarArchivoActividad(seguimientoId: string, evidenciaId: string, archivoId: string) {
     const { data } = await apiClient.get(`${base}/mis-actividades/${encodeURIComponent(seguimientoId)}/evidencia/${encodeURIComponent(evidenciaId)}/archivos/${encodeURIComponent(archivoId)}/descargar`)
     return data.data as { url: string }
   },
-  async subirEvidenciaAsignada(seguimientoId: string, files: File[], observacion?: string) {
+  async subirEvidenciaAsignada(seguimientoId: string, files: File[], observacion?: string, actualizar = false) {
     const entrega = await this.crearEntregaActividad(seguimientoId, observacion)
     for (const file of files) {
       if (file.size > 50 * 1024 * 1024) throw new Error(`${file.name}: el límite es 50 MB.`)
@@ -52,7 +56,7 @@ export const hseqApi = {
       if (!uploaded.ok) throw new Error(`No se pudo cargar ${file.name} (${uploaded.status}).`)
       await this.confirmarArchivoActividad(seguimientoId, entrega.evidencia_id, ticket.archivo_id)
     }
-    return this.finalizarEntregaActividad(seguimientoId, entrega.evidencia_id, observacion)
+    return this.finalizarEntregaActividad(seguimientoId, entrega.evidencia_id, observacion, actualizar)
   },
   async generalidades() {
     const { data } = await apiClient.get(`${base}/generalidades`)

@@ -11,7 +11,7 @@ async function data<T>(path: string, options?: RequestInit): Promise<T> {
 
 export const hseqActividadesPortalApi = {
 	listar: (vigencia?: number) => data<any[]>(`${base}${vigencia ? `?vigencia=${vigencia}` : ''}`),
-	async subir(seguimientoId: string, files: File[], observacion?: string) {
+	async subir(seguimientoId: string, files: File[], observacion?: string, actualizar = false) {
 		const root = `${base}/${enc(seguimientoId)}/evidencia`
 		const entrega = await data<{ evidencia_id: string }>(root, { method: 'POST', body: JSON.stringify({ observacion }) })
 		for (const file of files) {
@@ -26,8 +26,11 @@ export const hseqActividadesPortalApi = {
 			if (!uploaded.ok) throw new Error(`No se pudo cargar ${file.name} (${uploaded.status}).`)
 			await data(`${root}/${enc(entrega.evidencia_id)}/archivos/${enc(ticket.archivo_id)}/confirmar`, { method: 'POST' })
 		}
-		return data(`${root}/${enc(entrega.evidencia_id)}/finalizar`, { method: 'POST', body: JSON.stringify({ observacion }) })
+		return data(`${root}/${enc(entrega.evidencia_id)}/finalizar`, { method: 'POST', body: JSON.stringify({ observacion, actualizar }) })
 	},
+	retirarArchivo: (seguimientoId: string, evidenciaId: string, archivoId: string) => data<any>(
+		`${base}/${enc(seguimientoId)}/evidencia/${enc(evidenciaId)}/archivos/${enc(archivoId)}/retirar`, { method: 'POST' }
+	),
 	descargar: (seguimientoId: string, evidenciaId: string, archivoId: string) => data<{ url: string }>(
 		`${base}/${enc(seguimientoId)}/evidencia/${enc(evidenciaId)}/archivos/${enc(archivoId)}/descargar`
 	)
