@@ -51,7 +51,7 @@
 
 <section class="audiencia-picker" aria-label="Destinatarios de la actividad">
 	<header><div><strong>¿Quiénes deben responder?</strong><p>La lista se congela al publicar para poder identificar pendientes y ausencias.</p></div></header>
-	<label class="modo-audiencia"><input type="radio" name="modo-audiencia" checked={value.modo === 'TODOS'} disabled={disabled} onchange={() => cambiar({ modo: 'TODOS' })} /><span><strong>Toda la empresa</strong><small>Todos los usuarios administrativos y conductores activos.</small></span></label>
+	<label class="modo-audiencia"><input type="radio" name="modo-audiencia" checked={value.modo === 'TODOS'} disabled={disabled} onchange={() => cambiar({ modo: 'TODOS' })} /><span><strong>Toda la empresa</strong><small>Todos los administrativos y conductores, excepto conductores inactivos.</small></span></label>
 	<label class="modo-audiencia"><input type="radio" name="modo-audiencia" checked={value.modo === 'PERSONALIZADO'} disabled={disabled} onchange={() => cambiar(structuredClone(personalizada))} /><span><strong>Elegir grupos o personas</strong><small>Combina áreas, sedes y selecciones individuales.</small></span></label>
 	{#if value.modo === 'PERSONALIZADO'}
 		<div class="grupos-audiencia">
