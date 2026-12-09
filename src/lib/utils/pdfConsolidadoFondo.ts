@@ -19,6 +19,8 @@ export interface OpcionesConsolidado {
 	generadoPor: string | null;
 	/** «Semana 40 · 28 sep – 4 oct 2026», «Septiembre de 2026»… */
 	etiquetaPeriodo: string;
+	/** Los saldos del PDF se recalcularon tras excluir entregas anteriores al saldo elegido. */
+	filtradoPorFecha?: boolean;
 }
 
 const VERDE = '#014339';
@@ -109,7 +111,10 @@ export function docConsolidadoFondo(
 	});
 
 	const resumen = [
-		['Saldo al inicio del periodo', moneda(c.saldo_inicial)],
+		[
+			o.filtradoPorFecha ? 'Saldo al inicio de esta selección' : 'Saldo al inicio del periodo',
+			moneda(c.saldo_inicial)
+		],
 		['Saldo recibido', `+ ${moneda(c.totales.recibido)}`],
 		['Anticipos entregados', `− ${moneda(c.totales.anticipos)}`],
 		['Gastos de la empresa', `− ${moneda(c.totales.gastos)}`],
@@ -118,7 +123,10 @@ export function docConsolidadoFondo(
 			`${correcciones < 0 ? '−' : '+'} ${moneda(Math.abs(correcciones))}`
 		],
 		['Total que salió', `− ${moneda(salidas)}`],
-		['Saldo al final del periodo', moneda(c.saldo_final)]
+		[
+			o.filtradoPorFecha ? 'Saldo al final de esta selección' : 'Saldo al final del periodo',
+			moneda(c.saldo_final)
+		]
 	];
 
 	return {
@@ -160,7 +168,9 @@ export function docConsolidadoFondo(
 			margin: [28, 12, 28, 0],
 			columns: [
 				{
-					text: 'El saldo de cada fila es el que quedaba en el área justo después de ese movimiento. Un cierre no mueve plata: lo que queda pasa al corte siguiente.',
+					text: o.filtradoPorFecha
+						? 'Saldos recalculados con las fechas de entrega/recibo incluidas; pueden diferir del saldo actual del área.'
+						: 'El saldo de cada fila es el que quedaba en el área justo después de ese movimiento. Un cierre no mueve plata: lo que queda pasa al corte siguiente.',
 					color: GRIS,
 					fontSize: 7
 				},
@@ -233,6 +243,16 @@ export function docConsolidadoFondo(
 					}
 				]
 			},
+			...(o.filtradoPorFecha
+				? [
+						{
+							text: 'El filtro usa la fecha de entrega/recibo: omite movimientos anteriores al saldo elegido, aunque se registraran después. Los saldos de esta selección se recalcularon.',
+							color: GRIS,
+							fontSize: 7.5,
+							margin: [0, 9, 0, 0]
+						}
+					]
+				: []),
 			{ text: 'Movimientos del saldo', bold: true, fontSize: 10.5, margin: [0, 14, 0, 6] },
 			c.movimientos.length
 				? {

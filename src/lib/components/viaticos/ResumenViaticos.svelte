@@ -108,6 +108,7 @@
 				empresa,
 				logo,
 				generadoPor,
+				filtradoPorFecha: Boolean(recargaId),
 				etiquetaPeriodo: recargaId
 					? 'Desde el saldo recibido seleccionado'
 					: etiquetaRangoPdf(rangoConsolidado)

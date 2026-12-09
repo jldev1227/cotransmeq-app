@@ -311,9 +311,10 @@ Detalles que ya mordieron:
 El consolidado del fondo abre un modal antes de descargar. Se puede incluir todo el periodo o
 seleccionar saldos recibidos consecutivos, del más reciente hacia atrás. En este último caso el
 PDF empieza exactamente en el movimiento de la recarga más antigua seleccionada, incluye los
-movimientos posteriores y conserva como saldo inicial el saldo que había justo antes de ella. El
-resumen y los cierres se recalculan para las filas incluidas; la fecha de recibimiento se muestra
-separada de la fecha de registro.
+movimientos posteriores cuya fecha de entrega/recibo no sea anterior a la fecha de esa recarga,
+aunque se hayan registrado más tarde. Conserva como saldo inicial el saldo que había justo antes
+de la recarga y recalcula el resumen, los cierres y el saldo de cada fila con los movimientos
+incluidos. El PDF avisa que el saldo filtrado puede diferir del saldo actual del área.
 
 ## Extractos FUEC y QR
 
