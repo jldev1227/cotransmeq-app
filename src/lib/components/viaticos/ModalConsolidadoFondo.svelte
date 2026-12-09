@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ModalBase from '$lib/components/ui/ModalBase.svelte';
 	import { moneda, type ConsolidadoFondo } from '$lib/api/viaticos';
+	import { filtrarConsolidadoDesdeRecarga } from '$lib/utils/filtrarConsolidadoFondo';
 
 	interface Props {
 		open: boolean;
@@ -24,15 +25,8 @@
 	);
 	const seleccionadas = $derived(recargas.slice(0, hastaIndice + 1));
 	const inicio = $derived(seleccionadas.at(-1));
-	const cantidadMovimientos = $derived(
-		modo === 'todo'
-			? (consolidado?.movimientos.length ?? 0)
-			: (consolidado?.movimientos.slice(
-					Math.max(
-						0,
-						consolidado.movimientos.findIndex((m) => m.id === inicio?.id)
-					)
-				).length ?? 0)
+	const vistaFiltrada = $derived(
+		consolidado && inicio ? filtrarConsolidadoDesdeRecarga(consolidado, inicio.id) : null
 	);
 
 	function fecha(ymd: string | undefined) {
@@ -83,7 +77,8 @@
 			{#if modo === 'recargas'}
 				<p class="ayuda">
 					Marca los saldos que deseas abarcar. Se incluyen los movimientos desde el más antiguo
-					marcado y todos los saldos posteriores.
+					marcado y todos los saldos posteriores. Se excluyen entregas anteriores a la fecha de ese
+					saldo, aunque se hayan registrado después.
 				</p>
 				<div class="recargas">
 					{#each recargas as recarga, indice (recarga.id)}
@@ -108,7 +103,7 @@
 					Se incluirán {seleccionadas.length} saldo{seleccionadas.length === 1 ? '' : 's'} recibido{seleccionadas.length ===
 					1
 						? ''
-						: 's'} y {cantidadMovimientos} movimientos. Saldo anterior al inicio: {moneda(
+						: 's'} y {vistaFiltrada?.movimientos.length ?? 0} movimientos. Saldo anterior al inicio: {moneda(
 						inicio?.saldo_antes ?? 0
 					)}.
 				</p>
