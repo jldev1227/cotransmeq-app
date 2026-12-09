@@ -12,6 +12,7 @@
 	let revisiones = $state<Record<string, { estado: string; observacion: string }>>({});
 	let notaRevision = $state('');
 	const archivoActivo = $derived(evidencia?.archivos?.find((file: any) => file.id === archivoActivoId) ?? evidencia?.archivos?.[0] ?? null);
+	const puedeEditarAdjuntos = $derived(puedeEditar && evidencia?.estado === 'CARGADA');
 	async function cargar() {
 		try {
 			evidencia = await hseqApi.detalleEvidencia(evidenciaId);
@@ -21,11 +22,13 @@
 	}
 	onMount(() => { void cargar(); });
 	async function guardar(file: any) {
+		if (!puedeEditarAdjuntos) return;
 		saving = true;
 		try { await hseqApi.metadatosArchivo(file.id, { fecha_documento: file.fecha_documento?.slice(0,10) || null, descripcion_corta: file.descripcion_corta || null }); await cargar(); toast.success('Datos documentales guardados.'); }
 		catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo guardar.'); } finally { saving = false; }
 	}
 	async function descartar(file: any, motivoPredefinido?: string) {
+		if (!puedeEditarAdjuntos) return;
 		const motivo = motivoPredefinido ?? window.prompt('Motivo para descartar este archivo')?.trim();
 		if (!motivo) return;
 		saving = true;
@@ -33,6 +36,7 @@
 		catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo descartar.'); } finally { saving = false; }
 	}
 	async function reemplazar(file: any, event: Event) {
+		if (!puedeEditarAdjuntos) return;
 		const input = event.currentTarget as HTMLInputElement;
 		const nuevo = input.files?.[0];
 		if (!nuevo) return;
@@ -81,7 +85,7 @@
 	<div class="dialog" role="dialog" aria-modal="true" aria-label="Evidencia del trabajador" tabindex="-1">
 		<header><div><small class="eyebrow">CENTRO DE EVIDENCIAS · ENTREGA</small><h2>{evidencia?.actividad || 'Evidencia del trabajador'}</h2></div><button class="close" onclick={cerrar}>Cerrar</button></header>
 		{#if error}<p role="alert">{error}</p>{:else if !evidencia}<p>Cargando entrega…</p>{:else}
-			<div class="evidence-meta"><span>{evidencia.responsable || 'Sin responsable'}</span><span>{evidencia.fecha_ejecucion?.slice(0,10) || 'Fecha sin registrar'}</span><span class={`status ${String(evidencia.estado).toLowerCase()}`}>{String(evidencia.estado).replaceAll('_', ' ')}</span></div>
+			<div class="evidence-meta"><span>{evidencia.responsable || 'Sin responsable'}</span><span>{evidencia.fecha_ejecucion?.slice(0,10) || 'Fecha sin registrar'}</span><span class={`status ${String(evidencia.estado).toLowerCase()}`}>{evidencia.estado === 'CARGADA' ? 'En revisión' : evidencia.estado === 'APROBADA' ? 'Aprobada' : evidencia.estado === 'REQUIERE_AJUSTE' ? 'Requiere ajuste' : String(evidencia.estado).replaceAll('_', ' ')}</span></div>
 			{#if evidencia.descripcion}<p class="description">{evidencia.descripcion}</p>{/if}
 			{#if evidencia.observacion_revision}<p class="review-note"><strong>Observación de revisión:</strong> {evidencia.observacion_revision}</p>{/if}
 			{#if evidencia.requisitos?.length}<details class="linked-reviews"><summary>Requisitos y revisión · {evidencia.requisitos.length}</summary><div class="review-list">{#each evidencia.requisitos as link (link.id)}{@const draft = revisiones[link.id]}<div class="review-item"><div><strong>{link.requisito?.codigo} · {link.item?.nombre ?? link.requisito?.nombre ?? 'Evidencia general'}</strong><small>Estado actual: {String(link.estado ?? link.veredicto ?? 'CARGADA').replaceAll('_', ' ')}</small></div><select disabled={!puedeEditar} value={draft?.estado ?? link.estado ?? 'CARGADA'} onchange={(event) => revisiones = { ...revisiones, [link.id]: { estado: (event.currentTarget as HTMLSelectElement).value, observacion: revisiones[link.id]?.observacion ?? link.observacion ?? '' } }}>{#each (link.veredicto !== undefined ? [{ value: 'CARGADA', label: 'Por revisar' }, { value: 'APROBADA', label: 'Cumple' }, { value: 'REQUIERE_AJUSTE', label: 'Requiere ajuste' }, { value: 'NO_APLICA', label: 'No aplica' }] : [{ value: 'CARGADA', label: 'Por revisar' }, { value: 'APROBADA', label: 'Aprobada' }, { value: 'REQUIERE_AJUSTE', label: 'Requiere ajuste' }, { value: 'NO_APLICA', label: 'No aplica' }]) as option}<option value={option.value}>{option.label}</option>{/each}</select><textarea disabled={!puedeEditar} rows="2" placeholder={draft?.estado === 'REQUIERE_AJUSTE' ? 'Motivo obligatorio para solicitar corrección' : 'Observación del requisito'} value={draft?.observacion ?? link.observacion ?? ''} oninput={(event) => revisiones = { ...revisiones, [link.id]: { estado: revisiones[link.id]?.estado ?? link.estado ?? 'CARGADA', observacion: (event.currentTarget as HTMLTextAreaElement).value } }}></textarea></div>{/each}<label class="general-note">Nota general de revisión<textarea disabled={!puedeEditar} rows="2" bind:value={notaRevision} placeholder="Comentario general, si aplica"></textarea></label>{#if puedeEditar}<button class="primary" disabled={saving} onclick={guardarRevision}>Guardar revisión</button>{/if}</div></details>{/if}
@@ -97,7 +101,7 @@
 							<div class="gallery-toolbar"><div><strong>{archivoActivo.descripcion_corta || archivoActivo.nombre_archivo}</strong><small>{archivoActivo.nombre_descarga} · {Math.ceil((archivoActivo.tamano_bytes || 0) / 1024)} KB</small></div><span>{evidencia.archivos.findIndex((file: any) => file.id === archivoActivo.id) + 1} / {evidencia.archivos.length}</span><div><button class="secondary" aria-label="Adjunto anterior" onclick={() => navegarArchivo(-1)}>‹</button><button class="secondary" aria-label="Adjunto siguiente" onclick={() => navegarArchivo(1)}>›</button></div></div>
 							<div class="preview">{#if archivoActivo.mime_type?.startsWith('image/')}<img class="evidence-preview-image" src={archivoActivo.url} alt={archivoActivo.nombre_archivo} style="display:block;width:100%!important;height:100%!important;min-width:0;min-height:0;object-fit:contain!important;object-position:center" />{:else if archivoActivo.mime_type === 'application/pdf'}<iframe title={archivoActivo.nombre_archivo} src={archivoActivo.url}></iframe>{:else}<div class="generic-preview"><span class="file-icon">{archivoActivo.nombre_archivo.split('.').pop()?.toUpperCase() || 'FILE'}</span><strong>{archivoActivo.nombre_archivo}</strong><small>Este formato se descarga para su visualización.</small></div>{/if}</div>
 							<div class="actions file-actions"><a href={archivoActivo.url} target="_blank" rel="noopener noreferrer">Abrir original</a><a href={archivoActivo.descarga_url} target="_blank" rel="noopener noreferrer">Descargar</a></div>
-							{#if puedeEditar}<div class="metadata"><div class="metadata-fields"><label>Fecha real del documento<input type="date" value={archivoActivo.fecha_documento?.slice(0,10) || ''} onchange={(event) => archivoActivo.fecha_documento = event.currentTarget.value} /></label><label>Descripción corta<input maxlength="200" bind:value={archivoActivo.descripcion_corta} placeholder="Acta Asesoría Técnica SST" /></label></div><div class="metadata-actions"><button disabled={saving} class="secondary" onclick={() => guardar(archivoActivo)}>Guardar datos</button><label class="replace">Reemplazar<input type="file" disabled={saving} onchange={(event) => reemplazar(archivoActivo, event)} /></label><button disabled={saving} class="secondary" onclick={() => descartar(archivoActivo)}>Descartar adjunto</button></div></div>{/if}
+							{#if puedeEditar}<div class="metadata"><div class="metadata-fields"><label>Fecha real del documento<input type="date" disabled={!puedeEditarAdjuntos || saving} value={archivoActivo.fecha_documento?.slice(0,10) || ''} onchange={(event) => archivoActivo.fecha_documento = event.currentTarget.value} /></label><label>Descripción corta<input disabled={!puedeEditarAdjuntos || saving} maxlength="200" bind:value={archivoActivo.descripcion_corta} placeholder="Acta Asesoría Técnica SST" /></label></div><div class="metadata-actions"><button disabled={!puedeEditarAdjuntos || saving} class="secondary" onclick={() => guardar(archivoActivo)}>Guardar datos</button><label class="replace" class:disabled={!puedeEditarAdjuntos || saving}>Reemplazar<input type="file" disabled={!puedeEditarAdjuntos || saving} onchange={(event) => reemplazar(archivoActivo, event)} /></label><button disabled={!puedeEditarAdjuntos || saving} class="secondary" onclick={() => descartar(archivoActivo)}>Descartar adjunto</button></div>{#if !puedeEditarAdjuntos}<small class="locked-note">La evidencia ya tiene un veredicto. Sus adjuntos están en solo lectura.</small>{/if}</div>{/if}
 						{/if}
 					</div>
 				</section>
@@ -189,4 +193,7 @@
 	}
 
 	.preview>img.evidence-preview-image{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain!important;object-position:center}
+	.replace.disabled{opacity:.55;cursor:not-allowed}
+	.metadata input:disabled{background:#f3f6f4;color:#7b8781;cursor:not-allowed}
+	.locked-note{flex-basis:100%;color:var(--muted);font-size:.72rem}
 </style>
