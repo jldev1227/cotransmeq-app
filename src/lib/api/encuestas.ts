@@ -46,6 +46,7 @@ export interface EncuestaPublica extends Pick<EncuestaInput, 'titulo' | 'descrip
 	token: string;
 	estado: Encuesta['estado'];
 	abierta: boolean;
+	audiencia_modo?: 'TODOS' | 'PERSONALIZADO' | null;
 	actualizada_at: string;
 }
 export interface IntentoEncuesta {
@@ -166,7 +167,7 @@ export const encuestasAPI = {
 	},
 	async responder(
 		token: string,
-		payload: { intento: string; nombre?: string; correo?: string; dispositivo?: string; respuestas: Record<string, unknown> }
+		payload: { intento: string; nombre?: string; documento?: string; correo?: string; dispositivo?: string; respuestas: Record<string, unknown> }
 	): Promise<{ id: string; mensaje: string }> {
 		const res = await fetch(`${API_BASE}/api/public/encuestas/${encodeURIComponent(token)}/respuestas`, {
 			method: 'POST',

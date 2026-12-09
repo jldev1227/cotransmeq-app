@@ -10,6 +10,7 @@
 	let encuesta = $state<EncuestaPublica | null>(null);
 	let respuestas = $state<Record<string, any>>({});
 	let nombre = $state('');
+	let documento = $state('');
 	let correo = $state('');
 	let cargando = $state(true);
 	let enviando = $state(false);
@@ -35,7 +36,7 @@
 
 	$effect(() => {
 		if (!intentoActual || terminado || typeof localStorage === 'undefined') return;
-		localStorage.setItem(claveBorrador, JSON.stringify({ intento: intentoActual, respuestas, nombre, correo }));
+		localStorage.setItem(claveBorrador, JSON.stringify({ intento: intentoActual, respuestas, nombre, documento, correo }));
 	});
 
 	function aplicarIntento(estado: { intento: string; vence_at: string; vencido: boolean; servidor_at: string }) {
@@ -59,6 +60,7 @@
 					if (guardado.intento === intentoActual) {
 						respuestas = guardado.respuestas ?? {};
 						nombre = guardado.nombre ?? '';
+						documento = guardado.documento ?? '';
 						correo = guardado.correo ?? '';
 					}
 				} catch { /* Un borrador ilegible no impide responder. */ }
@@ -67,6 +69,7 @@
 				localStorage.removeItem(claveBorrador);
 				respuestas = {};
 				nombre = '';
+				documento = '';
 				correo = '';
 				preguntasPendientes = new Set();
 				avisoActualizacion = null;
@@ -276,6 +279,7 @@
 			const resultado = await encuestasAPI.responder(token, {
 				intento: intentoActual,
 				nombre: nombre || undefined,
+				documento: documento || undefined,
 				correo: correo || undefined,
 				dispositivo,
 				respuestas
@@ -326,8 +330,9 @@
 			{:else}
 				<form class="encuesta-formulario" onsubmit={enviar}>
 					<div class="tarjeta temporizador" class:temporizador-superado={superoReferencia} role="timer" aria-label="Tiempo de referencia de la encuesta"><span>{superoReferencia ? 'Superaste los 30 minutos de referencia' : 'Tiempo de referencia restante'}</span><strong>{superoReferencia ? `+${tiempoAdicional}` : tiempoRestante}</strong><small>{superoReferencia ? 'Puedes continuar y enviar cuando completes las preguntas obligatorias. Se registrará el tiempo total empleado.' : 'Puedes continuar y enviar aunque pasen los 30 minutos. El tiempo sigue contando si cierras esta página.'}</small></div>
-					{#if encuesta.nombre_modo !== 'NO' || encuesta.correo_modo !== 'NO'}<section class="tarjeta identidad"><div class="tarjeta-cabecera"><span class="seccion-numero">01</span><div><h2>Sobre ti</h2><p>Estos datos ayudan a contextualizar tu respuesta.</p></div></div>
+					{#if encuesta.nombre_modo !== 'NO' || encuesta.correo_modo !== 'NO' || encuesta.audiencia_modo === 'TODOS'}<section class="tarjeta identidad"><div class="tarjeta-cabecera"><span class="seccion-numero">01</span><div><h2>Sobre ti</h2><p>Estos datos ayudan a contextualizar tu respuesta.</p></div></div>
 						{#if encuesta.nombre_modo !== 'NO'}<label for="nombre">Nombre <span>{encuesta.nombre_modo === 'OBLIGATORIO' ? 'Obligatorio' : 'Opcional'}</span></label><input id="nombre" type="text" autocomplete="name" maxlength="160" bind:value={nombre} required={encuesta.nombre_modo === 'OBLIGATORIO'} placeholder="Escribe tu nombre" />{/if}
+						{#if encuesta.audiencia_modo === 'TODOS'}<label for="documento">Documento de identidad <span>Opcional</span></label><input id="documento" type="text" inputmode="numeric" autocomplete="off" maxlength="50" bind:value={documento} placeholder="Para registrar tu participación" />{/if}
 						{#if encuesta.correo_modo !== 'NO'}<label for="correo">Correo electrónico <span>{encuesta.correo_modo === 'OBLIGATORIO' ? 'Obligatorio' : 'Opcional'}</span></label><input id="correo" type="email" autocomplete="email" maxlength="254" bind:value={correo} required={encuesta.correo_modo === 'OBLIGATORIO'} placeholder="nombre@correo.com" />{/if}
 					</section>{/if}
 					{#each encuesta.preguntas as p, i (p.id)}
