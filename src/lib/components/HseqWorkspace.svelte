@@ -143,7 +143,7 @@ import HseqAssignmentCalendar from '$lib/components/hseq/HseqAssignmentCalendar.
 	let requisitosAsignacion = $state<string[]>([]);
  let itemsAsignacion = $state<Record<string, string[]>>({});
 	let qRequisitoAsignacion = $state('');
-	let formAsignacion = $state({ cronograma_id: '', actividad: '', documento: '', codigo_formato: '', vigencia: new Date().getFullYear(), frecuencia: 'MENSUAL', fecha_limite: '', medio_entrega: 'APLICACION_MOVIL', instrucciones: '', solicitante: '' });
+	let formAsignacion = $state({ cronograma_id: '', actividad: '', documento: '', codigo_formato: '', vigencia: new Date().getFullYear(), fecha_inicio: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date()), frecuencia: 'MENSUAL', fecha_limite: '', medio_entrega: 'APLICACION_MOVIL', instrucciones: '', solicitante: '' });
 	let formDivulgacion = $state({ titulo: '', resumen: '', contenido: '' });
 	let divulgacionTodos = $state(true);
 	let divulgacionIds = $state<string[]>([]);
@@ -168,6 +168,7 @@ import HseqAssignmentCalendar from '$lib/components/hseq/HseqAssignmentCalendar.
 	const mesNombre = (m: number) => periodos[m - 1] ?? '';
 	const nombreMedioEntrega = (value: string) => ({ APLICACION_MOVIL: 'Aplicación móvil', CORREO: 'Correo electrónico', WHATSAPP: 'WhatsApp', ONEDRIVE: 'Carpeta de OneDrive', FISICO: 'Físico en oficina HSEQ' } as Record<string, string>)[value] ?? value;
 	const fechaHoy = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date());
+	const fechaInicioPorVigencia = (year: number) => fechaHoy().startsWith(`${year}-`) ? fechaHoy() : `${year}-01-01`;
 	const fechaHumana = (value: string | Date | null) => value ? new Date(value).toLocaleDateString('es-CO', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '—';
 	const bytesHumano = (value: number) => value < 1024 * 1024 ? `${Math.ceil(value / 1024)} KB` : `${(value / (1024 * 1024)).toFixed(1)} MB`;
 	const clabeArchivo = (file: File) => `${file.name}-${file.size}-${file.lastModified}`;
@@ -323,7 +324,17 @@ import HseqAssignmentCalendar from '$lib/components/hseq/HseqAssignmentCalendar.
 		await goto(url, { replaceState: true, keepFocus: true, noScroll: true });
 	}
 	async function cambiarVigencia() {
+		const anioAnterior = Number(formAsignacion.vigencia);
 		formAsignacion.vigencia = vigencia;
+		if (anioAnterior !== Number(vigencia) && !formAsignacion.fecha_inicio.startsWith(`${vigencia}-`)) formAsignacion.fecha_inicio = fechaInicioPorVigencia(Number(vigencia));
+		await cargar();
+	}
+	async function cambiarVigenciaAsignacion(event: Event) {
+		const year = Number((event.currentTarget as HTMLInputElement).value);
+		if (!Number.isInteger(year)) return;
+		formAsignacion.vigencia = year;
+		if (!formAsignacion.fecha_inicio.startsWith(`${year}-`)) formAsignacion.fecha_inicio = fechaInicioPorVigencia(year);
+		vigencia = year;
 		await cargar();
 	}
 	function cambiarMes() { initDrafts(); }
@@ -359,7 +370,7 @@ import HseqAssignmentCalendar from '$lib/components/hseq/HseqAssignmentCalendar.
   requisitosAsignacion = [requisito.id];
   itemsAsignacion = { [requisito.id]: item ? [item.id] : [] };
   qRequisitoAsignacion = '';
-  formAsignacion = { ...formAsignacion, actividad: item?.nombre ?? requisito.nombre, documento: item?.nombre ?? requisito.tipo_evidencia ?? requisito.nombre, vigencia };
+	formAsignacion = { ...formAsignacion, actividad: item?.nombre ?? requisito.nombre, documento: item?.nombre ?? requisito.tipo_evidencia ?? requisito.nombre, vigencia, fecha_inicio: formAsignacion.fecha_inicio.startsWith(`${vigencia}-`) ? formAsignacion.fecha_inicio : fechaInicioPorVigencia(Number(vigencia)) };
   void abrirTab('asignaciones');
  }
  function prepararCargaRequisito(requisito: any, item?: any) {
@@ -523,7 +534,7 @@ import HseqAssignmentCalendar from '$lib/components/hseq/HseqAssignmentCalendar.
  }
  function editarAsignacion(item: any) {
   editandoAsignacion = item.id;
-  formAsignacion = { cronograma_id:item.cronograma_id || '', actividad:item.actividad, documento:item.documento, codigo_formato:item.codigo_formato || '', vigencia:item.vigencia, frecuencia:item.frecuencia, fecha_limite:item.fecha_limite?.slice(0,10) || '', medio_entrega:item.medio_entrega, instrucciones:item.instrucciones || '', solicitante:item.solicitante || '' };
+  formAsignacion = { cronograma_id:item.cronograma_id || '', actividad:item.actividad, documento:item.documento, codigo_formato:item.codigo_formato || '', vigencia:item.vigencia, fecha_inicio:item.fecha_inicio?.slice(0,10) || fechaInicioPorVigencia(item.vigencia), frecuencia:item.frecuencia, fecha_limite:item.fecha_limite?.slice(0,10) || '', medio_entrega:item.medio_entrega, instrucciones:item.instrucciones || '', solicitante:item.solicitante || '' };
   requisitosAsignacion = (item.requisitos?.map((r: any) => r.requisito_id) || [item.requisito_id]).filter(Boolean);
   itemsAsignacion = Object.fromEntries((item.requisitos ?? []).map((r: any) => [r.requisito_id, (r.items ?? []).map((e: any) => e.requisito_item_id)]));
   recipients = item.destinatarios.filter((r: any) => !r.retirado_at).map((r: any) => ({ tipo:r.destinatario_tipo, id:r.destinatario_id, nombre:r.destinatario_nombre || 'Responsable', sede_id:r.sede_id }));
@@ -537,7 +548,7 @@ import HseqAssignmentCalendar from '$lib/components/hseq/HseqAssignmentCalendar.
 		try {
 			const payload = { ...formAsignacion, vigencia: formAsignacion.vigencia, requisito_ids: requisitosAsignacion, requisito_items: Object.fromEntries(requisitosAsignacion.map((reqId) => [reqId, itemsAsignacion[reqId] ?? []])), destinatarios: assigned }; if (editandoAsignacion) await hseqApi.actualizarAsignacion(editandoAsignacion, payload); else await hseqApi.crearAsignacion(payload); editandoAsignacion = '';
 			asignaciones = await hseqApi.asignaciones(vigencia); initFollowups();
-			formAsignacion = { cronograma_id: '', actividad: '', documento: '', codigo_formato: '', vigencia, frecuencia: 'MENSUAL', fecha_limite: '', medio_entrega: 'APLICACION_MOVIL', instrucciones: '', solicitante: '' };
+			formAsignacion = { cronograma_id: '', actividad: '', documento: '', codigo_formato: '', vigencia, fecha_inicio: fechaInicioPorVigencia(Number(vigencia)), frecuencia: 'MENSUAL', fecha_limite: '', medio_entrega: 'APLICACION_MOVIL', instrucciones: '', solicitante: '' };
 			requisitosAsignacion = []; qRequisitoAsignacion = '';
 			recipients = []; toast.success('Asignación guardada. Usa los enlaces de envío manual para correo o WhatsApp.');
 		} catch (cause) { toast.error(cause instanceof Error ? cause.message : 'No se pudo crear la asignación.'); }
@@ -623,7 +634,7 @@ import HseqAssignmentCalendar from '$lib/components/hseq/HseqAssignmentCalendar.
 	function mensaje(item: any, recipient: any) {
 		const reqs = (item.requisitos ?? []).map((link: any) => link.requisito?.codigo).filter(Boolean).join(', ') || item.requisito?.codigo;
 		const frecuencia = frecuenciasAsignacion.find((option) => option.value === item.frecuencia)?.label ?? item.frecuencia;
-		return `Hola ${recipient.destinatario_nombre || ''}, comparto la asignación “${item.actividad}”: ${item.documento}.${reqs ? ` Requisitos: ${reqs}.` : ''}${item.codigo_formato ? ` Formato: ${item.codigo_formato}.` : ''} Frecuencia: ${frecuencia} · ${item.vigencia}.${item.fecha_limite ? ` Entrega antes de ${fechaHumana(item.fecha_limite)}.` : ''} Medio de entrega: ${nombreMedioEntrega(item.medio_entrega || 'APLICACION_MOVIL')}.${item.instrucciones ? ` Instrucciones: ${item.instrucciones}` : ''}`;
+		return `Hola ${recipient.destinatario_nombre || ''}, comparto la asignación “${item.actividad}”: ${item.documento}.${reqs ? ` Requisitos: ${reqs}.` : ''}${item.codigo_formato ? ` Formato: ${item.codigo_formato}.` : ''} Frecuencia: ${frecuencia} · ${item.vigencia}.${item.fecha_inicio ? ` Inicia el ${fechaHumana(item.fecha_inicio)}.` : ''}${item.fecha_limite ? ` Entrega antes de ${fechaHumana(item.fecha_limite)}.` : ''} Medio de entrega: ${nombreMedioEntrega(item.medio_entrega || 'APLICACION_MOVIL')}.${item.instrucciones ? ` Instrucciones: ${item.instrucciones}` : ''}`;
 	}
 	function correoManual(item: any, recipient: any) { return `mailto:?subject=${encodeURIComponent(`Evidencia solicitada: ${item.documento}`)}&body=${encodeURIComponent(mensaje(item, recipient))}`; }
 	function whatsappManual(item: any, recipient: any) { const person = responsables.usuarios.find((u) => u.id === recipient.destinatario_id) ?? responsables.conductores.find((u) => u.id === recipient.destinatario_id); const phone = String(person?.telefono ?? '').replace(/\D/g, ''); return `https://wa.me/${phone}?text=${encodeURIComponent(mensaje(item, recipient))}`; }
@@ -707,7 +718,8 @@ import HseqAssignmentCalendar from '$lib/components/hseq/HseqAssignmentCalendar.
 					<label>Actividad<input disabled={!puedeEditar} bind:value={formAsignacion.actividad} placeholder="Ej. Enviar soporte de inspección" /></label>
 					<label>Evidencia que requieres<input disabled={!puedeEditar} bind:value={formAsignacion.documento} list="cm-hseq-historial-documentos" /></label><datalist id="cm-hseq-historial-documentos">{#each sugerenciasAsignacion.documentos as item (item)}<option value={item}></option>{/each}</datalist>
 					<label>Formato o código<input disabled={!puedeEditar} bind:value={formAsignacion.codigo_formato} list="cm-hseq-historial-formatos" /></label><datalist id="cm-hseq-historial-formatos">{#each sugerenciasAsignacion.formatos as item (item)}<option value={item}></option>{/each}</datalist>
-					<label>Vigencia<input type="number" bind:value={vigencia} onchange={cambiarVigencia} /></label>
+					<label>Vigencia<input type="number" min="2000" max="2200" bind:value={formAsignacion.vigencia} onchange={cambiarVigenciaAsignacion} /></label>
+					<label>Fecha de inicio<input disabled={!puedeEditar} type="date" min={`${formAsignacion.vigencia}-01-01`} max={`${formAsignacion.vigencia}-12-31`} bind:value={formAsignacion.fecha_inicio} /><small>Desde esta fecha comienzan a correr los periodos de la frecuencia.</small></label>
 					<label>Frecuencia<select disabled={!puedeEditar} bind:value={formAsignacion.frecuencia}>{#each frecuenciasAsignacion as frequency}<option value={frequency.value}>{frequency.label}</option>{/each}</select></label>
 					<label>Fecha límite<input disabled={!puedeEditar} type="date" bind:value={formAsignacion.fecha_limite} /></label>
 					<label>Medio de entrega<select disabled={!puedeEditar} bind:value={formAsignacion.medio_entrega}><option value="APLICACION_MOVIL">Aplicación móvil</option><option value="CORREO">Correo electrónico</option><option value="WHATSAPP">WhatsApp</option><option value="ONEDRIVE">Carpeta de OneDrive</option><option value="FISICO">Físico en oficina HSEQ</option></select></label>
@@ -723,11 +735,11 @@ import HseqAssignmentCalendar from '$lib/components/hseq/HseqAssignmentCalendar.
 {:else}<label>Sede<select bind:value={assignmentSite}><option value="">Selecciona una sede</option><option value="Yopal">YOPAL</option><option value="Villanueva">VILLANUEVA</option></select></label>{#if assignmentSite}<small>{responsables.conductores.filter((person) => normalizarSedePESV(person.sede_trabajo) === normalizarSedePESV(assignmentSite)).length} conductores activos en esta sede.</small>{/if}{/if}
 <div class="button-row"><button class="button secondary small" onclick={addSelectedRecipients}><Plus size={14} /> Agregar destinatarios</button></div>
 {#if recipients.length}<div class="recipient-selection"><strong>{recipients.length} destinatarios agregados</strong><div class="recipient-selected-list">{#each recipients as recipient, i (recipient.tipo + recipient.id)}<span class="recipient-chip">{recipient.nombre}{recipient.sede_nombre ? ' · ' + recipient.sede_nombre : ''}<button disabled={!puedeEditar} class="icon-button remove" aria-label="Quitar destinatario" onclick={() => removeRecipient(i)}>×</button></span>{/each}</div></div>{/if}</div><button class="button primary" disabled={!puedeEditar || guardando} onclick={guardarAsignacion}>Guardar asignación</button></div></section>
-				<aside class="panel assignment-preview"><div class="panel-heading"><div><div class="eyebrow">VISTA PREVIA</div><h3>Solicitud para enviar</h3><p>Revisa el resumen antes de guardar y compartir.</p></div><ClipboardCheck size={18} /></div><dl><dt>Requisitos</dt><dd>{requisitosAsignacionSeleccionados.map((item) => item.codigo).join(' · ') || 'Selecciona al menos uno'}</dd><dt>Actividad y documento</dt><dd>{formAsignacion.actividad || 'Describe la actividad'}<small>{formAsignacion.documento || 'Documento pendiente de definir'}</small></dd><dt>Entrega</dt><dd>{formAsignacion.fecha_limite ? fechaHumana(formAsignacion.fecha_limite) : 'Sin fecha límite'} · {nombreMedioEntrega(formAsignacion.medio_entrega)}</dd><dt>Frecuencia</dt><dd>{frecuenciasAsignacion.find((frequency) => frequency.value === formAsignacion.frecuencia)?.label} · {vigencia}</dd><dt>Destinatarios</dt><dd>{recipients.filter((recipient) => recipient.nombre || recipient.id).map((recipient) => recipient.nombre || 'Responsable sin elegir').join(', ') || 'Agrega una persona o conductor'}<small>{recipients.flatMap((recipient) => recipient.sede_ids).length} sedes vinculadas</small></dd></dl><div class="preview-note">{formAsignacion.instrucciones || 'Las instrucciones adicionales aparecerán en el mensaje de solicitud.'}</div></aside></div>
+				<aside class="panel assignment-preview"><div class="panel-heading"><div><div class="eyebrow">VISTA PREVIA</div><h3>Solicitud para enviar</h3><p>Revisa el resumen antes de guardar y compartir.</p></div><ClipboardCheck size={18} /></div><dl><dt>Requisitos</dt><dd>{requisitosAsignacionSeleccionados.map((item) => item.codigo).join(' · ') || 'Selecciona al menos uno'}</dd><dt>Actividad y documento</dt><dd>{formAsignacion.actividad || 'Describe la actividad'}<small>{formAsignacion.documento || 'Documento pendiente de definir'}</small></dd><dt>Entrega</dt><dd>{formAsignacion.fecha_limite ? fechaHumana(formAsignacion.fecha_limite) : 'Sin fecha límite'} · {nombreMedioEntrega(formAsignacion.medio_entrega)}</dd><dt>Frecuencia</dt><dd>{frecuenciasAsignacion.find((frequency) => frequency.value === formAsignacion.frecuencia)?.label} · {formAsignacion.vigencia}<small>Inicia {fechaHumana(formAsignacion.fecha_inicio)}</small></dd><dt>Destinatarios</dt><dd>{recipients.filter((recipient) => recipient.nombre || recipient.id).map((recipient) => recipient.nombre || 'Responsable sin elegir').join(', ') || 'Agrega una persona o conductor'}<small>{recipients.flatMap((recipient) => recipient.sede_ids).length} sedes vinculadas</small></dd></dl><div class="preview-note">{formAsignacion.instrucciones || 'Las instrucciones adicionales aparecerán en el mensaje de solicitud.'}</div></aside></div>
 			<section class="panel"><div class="panel-heading"><div><h3>Seguimiento de asignaciones</h3><p>Entregas recibidas frente a las esperadas para cada persona y periodo.</p></div><label>Estado<select bind:value={filtroAsignacion}><option value="TODAS">Todos</option><option value="PENDIENTE">Pendiente</option><option value="SOLICITADA">Solicitada</option><option value="RECIBIDA">Recibida</option><option value="POR_REVISAR">Por revisar</option><option value="APROBADA">Aprobada</option><option value="REQUIERE_AJUSTE">Requiere ajuste</option></select></label></div>{#each asignacionesFiltradas as item (item.id)}{@const progress = avanceAsignacion(item)}<details class="assignment-card">
 				<summary class="assignment-summary">
 					<div class="assignment-summary-title"><span class="tag">{(item.requisitos ?? []).map((link: any) => link.requisito?.codigo).filter(Boolean).join(' · ') || item.requisito?.codigo || 'Sin requisito'}</span><h3>{item.documento}</h3></div>
-					<p>{item.actividad} · {frecuenciasAsignacion.find((frequency) => frequency.value === item.frecuencia)?.label ?? item.frecuencia ?? 'Una vez al mes'} · entrega {fechaHumana(item.fecha_limite)}</p>
+							<p>{item.actividad} · {frecuenciasAsignacion.find((frequency) => frequency.value === item.frecuencia)?.label ?? item.frecuencia ?? 'Una vez al mes'} · inicia {fechaHumana(item.fecha_inicio)} · entrega {fechaHumana(item.fecha_limite)}</p>
 					<span class="assignment-summary-meta"><strong>{progress.entregados}/{progress.proyectados}</strong> entregadas frente a proyectadas · {item.destinatarios?.filter((recipient: any) => !recipient.retirado_at).length ?? 0} destinatarios activos</span><ChevronRight size={16} />
 				</summary>
 				<ul class="assignment-recipient-list" aria-label="Destinatarios de la asignación">
