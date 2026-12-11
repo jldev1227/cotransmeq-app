@@ -182,6 +182,13 @@ export const MENU_ITEMS: MenuItem[] = [
 		href: '/dashboard/asistencias'
 	},
 	{
+		id: 'control-visitantes',
+		label: 'Control visitantes',
+		icon: BookUser,
+		badge: null,
+		href: '/dashboard/control-visitantes'
+	},
+	{
 		id: 'evaluaciones',
 		label: 'Evaluaciones',
 		/// El signo de interrogación identifica las evaluaciones del personal.
