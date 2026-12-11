@@ -269,7 +269,7 @@
                 in:slide={{ duration: 200 }}>{errors.sede}</p>
             {/if}
 
-            <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div class="sedes-grid grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {#each sedeOpciones as opcion}
                 <button type="button" on:click={() => { sede = opcion.value; errors.sede = '' }}
                   class="rounded-xl border-2 p-3.5 text-left transition-all duration-200
@@ -545,6 +545,8 @@
   .page-root {
     display: flex;
     flex-direction: column;
+    width: min(100%, 1600px);
+    margin-inline: auto;
     height: 100dvh;
     background: var(--bg-base, #f5f7f5);
     /* Respeta el safe area del notch en la parte superior (iOS) */
@@ -552,7 +554,8 @@
   }
 
   .top-zone { flex-shrink: 0; padding: 1rem 1rem .4rem; }
-  .page-intro { display: flex; align-items: stretch; justify-content: space-between; gap: 1rem; min-height: 144px; padding: 1rem 1.2rem 0; border: 1px solid var(--border-default, #dce7e1); border-radius: 18px; background: linear-gradient(110deg, var(--bg-surface, #fff) 65%, #fff1e7); overflow: hidden; }
+  .page-intro { display: flex; align-items: stretch; justify-content: space-between; gap: 1rem; min-height: 144px; padding: 1rem 1.2rem 0; border: 1px solid var(--border-default, #dce7e1); border-radius: 18px; background: var(--bg-surface, #fff);
+    box-shadow: var(--shadow-card, 0 4px 24px rgba(0, 0, 0, .04)); overflow: hidden; }
   .intro-main { display: flex; flex: 1; min-width: 0; flex-direction: column; justify-content: space-between; padding-bottom: 1rem; }
   .intro-brand { display: flex; align-items: center; flex-wrap: wrap; gap: .7rem; min-height: 44px; }
   .intro-logo { display: block; width: 146px; height: 36px; object-fit: contain; object-position: left center; }
@@ -566,7 +569,7 @@
   .intro-documento { display: flex; flex-direction: column; gap: .2rem; flex: none; text-align: right; color: #a34c1c; font-size: .78rem; }
   .intro-documento span { color: var(--text-muted, #63756a); }
   .intro-mascot { align-self: flex-end; flex: none; width: 104px; height: 104px; object-fit: contain; object-position: bottom center; }
-  .form-card { overflow: hidden; border: 1px solid var(--border-default, #e5e8e5); border-radius: 18px; background: var(--bg-surface, #fff); box-shadow: 0 4px 24px rgba(40, 30, 10, .04); }
+  .form-card { overflow: hidden; border: 1px solid var(--border-default, #e5e8e5); border-radius: 20px; background: var(--bg-surface, #fff); box-shadow: var(--shadow-card, 0 4px 24px rgba(0, 0, 0, .04)); }
   @media (max-width: 640px) { .page-intro { position: relative; min-height: 0; padding: .8rem .9rem 0; gap: .2rem; } .intro-logo { width: 112px; height: 31px; } .intro-logo--co { width: 36px; } .intro-brand-name { font-size: .72rem; } .intro-brand { gap: .45rem; min-height: 34px; } .intro-brand span { font-size: .56rem; padding-left: .45rem; } .intro-bottom { align-items: flex-start; flex-direction: column; gap: .35rem; margin-top: .5rem; } .intro-documento { flex-direction: row; flex-wrap: wrap; gap: .5rem; text-align: left; font-size: .7rem; } .intro-description { max-width: 245px; font-size: .78rem; } .intro-main { width: 100%; padding-bottom: .85rem; } .intro-documento { padding-right: 66px; } .intro-mascot { position: absolute; right: .45rem; bottom: 0; width: 64px; height: 76px; } }
 
   /* El área de contenido crece para llenar el espacio disponible y es scrollable */
@@ -588,6 +591,18 @@
   }
 	.steps-bar, .progress-track { margin-left: 0; margin-right: 0; }
   .steps-bar { margin-top: .7rem; }
+  @media (min-width: 768px) {
+    .top-zone { padding: 1.1rem 1.5rem .4rem; }
+    .scroll-zone > div { padding: .25rem 1.5rem 1rem; }
+    .page-intro { min-height: 132px; }
+  }
+  @media (min-width: 1280px) {
+    .sedes-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+
   .progress-track { margin-top: .6rem; }
 	.scroll-zone > div { padding: .25rem 1rem 1rem; }
+	@media (min-width: 768px) {
+		.scroll-zone > div { padding: .25rem 1.5rem 1rem; }
+	}
 </style>

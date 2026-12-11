@@ -69,6 +69,7 @@ Todas exigen sesión administrativa. Las que no están en el menú se marcan.
 | `/dashboard/recargos/configuracion` | Configuración de salarios para recargos. | `recargos` | `recargos` |
 | `/dashboard/viaticos` | Anticipos a conductores, su legalización y los gastos de la empresa. | `viaticos` | `viaticos` |
 | `/dashboard/solicitudes` | Bandeja de las solicitudes del formulario público de la landing, con radicado y prioridad. | `solicitudes` | `solicitudes-web` |
+| `/dashboard/control-visitantes` | Respuestas del registro de ingreso y QR PNG con la mascota local. | `control-visitantes` (Administración; HSEQ consulta) | `control-visitantes` |
 | `/dashboard/extractos` | Extractos de contrato (FUEC) y catálogo de contratantes. El formulario busca placas y conductores como contratantes, muestra si la licencia está vigente y exige actualizar su fecha antes de emitir si venció; la fecha confirmada actualiza la ficha del conductor. | `extractos` | `extractos` |
 
 ### Clientes, terceros y cumplimiento
@@ -212,6 +213,7 @@ servidor; las demás sí.
 | `/public/extracto/[codigo]` | Validación pública de un extracto de contrato: el destino del QR impreso. | `extractos` |
 | `/public/servicio/[token]` | Servicio compartido por enlace, con mapa. | `servicios` (`/api/servicios/public/:token`) |
 | `/public/inducciones` | Formulario público de inducción de visitantes HSEQ-FR-66; los registros se consultan en `/dashboard/asistencias/inducciones`. | `inducciones` |
+| `/public/control-visitantes` | Formulario de ingreso desde QR, sin sesión. | API pública de `control-visitantes` |
 | `/public/encuestas/[token]` | Encuesta pública con 30 minutos de referencia desde la apertura firmada por el servidor. El intento y el borrador se conservan en `localStorage`; tras 30 minutos muestra el tiempo adicional y permite completar y enviar. La duración real se consulta por respuesta en el tablero y en Excel. | `encuestas` (`/api/public/encuestas/:token/intentos` y `/respuestas`) |
 | `/public/desprendible/[token]` | Ver y firmar un desprendible por token. No encontré en el código actual quién genera este enlace. | `liquidaciones` (`/api/desprendible-firma`) |
 | `/public/documento/[token]` | Ver y firmar un desprendible compartido. Tampoco encontré quién genera el enlace. | `documentos` (`/api/desprendible/compartido`) |
