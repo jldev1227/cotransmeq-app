@@ -39,6 +39,7 @@
 		obtenerPrimaFirmaEnriquecida
 	} from '$lib/api/nomina';
 	import type { Prima, CreatePrimaPayload, PrimasStats } from '$lib/types/nomina';
+	import { crearZip, nombreArchivoSeguro, nombreUnico } from '$lib/components/liquidaciones-terceros/preview/zip';
 	import PrimaFormModal from '$lib/components/nomina/PrimaFormModal.svelte';
 	import ModalUrlSync, { type EstadoModalURL } from '$lib/components/navigation/ModalUrlSync.svelte';
 	import { generarPdfPrima } from '$lib/utils/pdfPrima';
@@ -52,7 +53,6 @@ import { socketUtils } from '$lib/socket';
 		Download,
 		Edit,
 		Eye,
-		EyeOff,
 		Plus,
 		Send,
 		Sparkles,
@@ -110,6 +110,10 @@ import { socketUtils } from '$lib/socket';
 	let primaToEdit = $state<Prima | null>(null);
 	let savingPrima = $state(false);
 	let downloadingPrimaPdf = $state<string | null>(null);
+	let exportandoPrimasZip = $state(false);
+	let progresoZipPrimas = $state({ hechas: 0, total: 0 });
+	let portalTogglePendingIds = $state<Set<string>>(new Set());
+	let updatingPrimasPortal = $state(false);
 
 	// Preview / envío de primas (separado del de liquidaciones)
 	let showPreviewPrimasModal = $state(false);
@@ -413,6 +417,7 @@ import { socketUtils } from '$lib/socket';
 			return;
 		}
 		try {
+			updatingPrimasPortal = true;
 			const ids = Array.from(selectedPrimas);
 			await togglePrimaPortalVisible(ids, visible);
 			primas = primas.map((prima) => ids.includes(prima.id) ? { ...prima, visible_portal: visible } : prima);
@@ -421,10 +426,15 @@ import { socketUtils } from '$lib/socket';
 			);
 		} catch (err: any) {
 			toast.error(err?.response?.data?.message || 'Error al cambiar visibilidad');
+		} finally {
+			updatingPrimasPortal = false;
 		}
 	}
 
 	async function handleTogglePrimaVisible(id: string) {
+		const pendientes = new Set(portalTogglePendingIds);
+		pendientes.add(id);
+		portalTogglePendingIds = pendientes;
 		try {
 			const visible = primas.find((prima) => prima.id === id)?.visible_portal === false;
 			await togglePrimaPortalVisible([id], visible);
@@ -432,6 +442,102 @@ import { socketUtils } from '$lib/socket';
 			toast.success(visible ? 'Prima visible en el portal del conductor' : 'Prima oculta del portal del conductor');
 		} catch (err: any) {
 			toast.error(err?.response?.data?.message || 'Error al cambiar visibilidad');
+		} finally {
+			const pendientesFinales = new Set(portalTogglePendingIds);
+			pendientesFinales.delete(id);
+			portalTogglePendingIds = pendientesFinales;
+		}
+	}
+
+	function nombrePeriodoPrima(prima: Pick<Prima, 'mes' | 'anio'>): string {
+		if (prima.mes === 6) return `Primer semestre ${prima.anio}`;
+		if (prima.mes === 12) return `Segundo semestre ${prima.anio}`;
+		return `${getPrimaMesLabel(prima.mes)} ${prima.anio}`;
+	}
+
+	function bytesDesdeBase64(base64: string): Uint8Array {
+		const binario = atob(base64);
+		const bytes = new Uint8Array(binario.length);
+		for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
+		return bytes;
+	}
+
+	function descargarBlob(blob: Blob, nombre: string) {
+		const url = URL.createObjectURL(blob);
+		const enlace = document.createElement('a');
+		enlace.href = url;
+		enlace.download = nombre;
+		document.body.appendChild(enlace);
+		enlace.click();
+		enlace.remove();
+		setTimeout(() => URL.revokeObjectURL(url), 60_000);
+	}
+
+	async function descargarZipPrimas() {
+		const ids = Array.from(selectedPrimas);
+		if (!ids.length) {
+			toast.error('Selecciona las primas que quieres exportar');
+			return;
+		}
+
+		exportandoPrimasZip = true;
+		progresoZipPrimas = { hechas: 0, total: ids.length };
+		const entradas: Array<{ nombre: string; datos: Uint8Array }> = [];
+		const fallidas: string[] = [];
+		const nombresUsados = new Set<string>();
+		const periodosZip = new Set<string>();
+
+		try {
+			for (let indice = 0; indice < ids.length; indice++) {
+				const id = ids[indice];
+				let prima = primas.find((item) => item.id === id);
+				try {
+					if (!prima) prima = (await obtenerPrimaPorId(id)).data;
+					if (!prima) throw new Error('Prima no encontrada');
+
+					const nombrePersona = `${prima.conductor?.nombre ?? ''} ${prima.conductor?.apellido ?? ''}`.trim() || 'Conductor';
+					const identificacion = prima.conductor?.numero_identificacion || prima.conductor?.cedula || 'sin-identificacion';
+					const periodo = nombrePeriodoPrima(prima);
+					const firmaPrima = await obtenerPrimaFirmaEnriquecida(prima.id);
+					const base64 = await generarPdfPrima(
+						prima,
+						firmaPrima?.presignedUrl ? [{ presignedUrl: firmaPrima.presignedUrl, fecha_firma: firmaPrima.fecha_firma }] : [],
+						'base64'
+					);
+					if (!base64) throw new Error('El PDF no se generó');
+
+					const nombreBase = nombreArchivoSeguro(
+						`${nombrePersona} - Prima ${periodo} - CC ${identificacion}`
+					).slice(0, 110);
+					const nombreUnicoBase = nombreUnico(nombreBase, nombresUsados);
+					entradas.push({ nombre: `${nombreUnicoBase}.pdf`, datos: bytesDesdeBase64(base64) });
+					periodosZip.add(periodo);
+				} catch (error: any) {
+					fallidas.push(`${prima?.conductor?.nombre ?? id}: ${error?.message || 'No se pudo generar el PDF'}`);
+				}
+				progresoZipPrimas = { hechas: indice + 1, total: ids.length };
+			}
+
+			if (!entradas.length) throw new Error('No se pudo generar ningún PDF de la selección.');
+
+			const etiquetaPeriodo = periodosZip.size === 1 ? Array.from(periodosZip)[0] : 'Seleccionadas';
+			const partesFecha = new Intl.DateTimeFormat('en-CA', {
+				timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit'
+			}).formatToParts(new Date());
+			const fechaHoy = `${partesFecha.find((p) => p.type === 'year')?.value}-${partesFecha.find((p) => p.type === 'month')?.value}-${partesFecha.find((p) => p.type === 'day')?.value}`;
+			descargarBlob(crearZip(entradas), `${nombreArchivoSeguro(`Desprendibles_Prima_${etiquetaPeriodo}_${fechaHoy}`)}.zip`);
+			if (fallidas.length) {
+				toast.success(`ZIP descargado: ${entradas.length} PDF(s)`, {
+					description: `${fallidas.length} prima(s) se omitieron. ${fallidas.slice(0, 2).join(' · ')}`
+				});
+			} else {
+				toast.success(`ZIP descargado con ${entradas.length} PDF(s)`);
+			}
+		} catch (error: any) {
+			toast.error(error?.message || 'No fue posible generar el ZIP de primas');
+		} finally {
+			exportandoPrimasZip = false;
+			progresoZipPrimas = { hechas: 0, total: 0 };
 		}
 	}
 
@@ -712,6 +818,14 @@ import { socketUtils } from '$lib/socket';
 						<Bell class="h-3.5 w-3.5" />{notifyingPrimas ? 'Notificando…' : 'Notificar en app'}
 					</button>
 					<button
+						onclick={descargarZipPrimas}
+						disabled={exportandoPrimasZip}
+						class="btn-secondary min-h-0 gap-1.5 px-2.5 py-1.5 text-xs disabled:cursor-wait disabled:opacity-60"
+						title="Descargar los desprendibles seleccionados en un ZIP"
+					>
+						<Download class="h-3.5 w-3.5" />{exportandoPrimasZip ? `Preparando ${progresoZipPrimas.hechas}/${progresoZipPrimas.total}…` : `Descargar ZIP (${selectedPrimas.size})`}
+					</button>
+					<button
 						onclick={abrirPreviewPrimas}
 						class="btn-primary min-h-0 gap-1.5 px-3 py-1.5 text-xs"
 					>
@@ -835,18 +949,17 @@ import { socketUtils } from '$lib/socket';
 									</span>
 								</td>
 								<td class="px-3 py-2.5 text-center">
-									<div class="inline-flex items-center gap-1.5">
-										<span class="status-pill {p.visible_portal === false ? '!bg-[rgba(0,0,0,0.05)] !text-[var(--text-muted)]' : '!bg-[rgba(22,163,74,0.10)] !text-[#166534]'}">
-											{#if p.visible_portal === false}<EyeOff class="h-3 w-3" />{:else}<Eye class="h-3 w-3" />{/if}
-											{p.visible_portal === false ? 'Oculta en portal' : 'Visible en portal'}
-										</span>
+									<div class="flex items-center justify-center">
 										<button
+											type="button"
+											role="switch"
+											aria-checked={p.visible_portal !== false}
 											onclick={() => handleTogglePrimaVisible(p.id)}
-											class="apple-transition rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[rgba(37,99,235,0.08)] hover:text-[#2563EB]"
+											disabled={portalTogglePendingIds.has(p.id) || updatingPrimasPortal}
+											class="status-pill inline-flex min-w-[132px] cursor-pointer select-none justify-center border transition-colors hover:brightness-95 disabled:cursor-wait disabled:opacity-60 {p.visible_portal === false ? '!border-[var(--border-default)] !bg-[rgba(0,0,0,0.05)] !text-[var(--text-muted)]' : '!border-[rgba(22,163,74,0.15)] !bg-[rgba(22,163,74,0.10)] !text-[#166534]'}"
 											title={p.visible_portal === false ? 'Mostrar en el portal del conductor' : 'Ocultar del portal del conductor'}
-											aria-label={p.visible_portal === false ? 'Mostrar en el portal' : 'Ocultar del portal'}
 										>
-											{#if p.visible_portal === false}<EyeOff class="h-3.5 w-3.5" />{:else}<Eye class="h-3.5 w-3.5" />{/if}
+											{p.visible_portal === false ? 'Oculta en portal' : 'Visible en portal'}
 										</button>
 									</div>
 								</td>

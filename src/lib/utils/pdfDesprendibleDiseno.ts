@@ -59,6 +59,9 @@ export interface ModeloDesprendibleDiseno {
 	tituloDocumento?: string;
 	/** «Periodo del 21 de agosto de 2026 al 20 de septiembre de 2026». */
 	periodo: string;
+	/** Identificación documental opcional, usada por formatos controlados como prima. */
+	codigoDocumento?: string;
+	versionDocumento?: string;
 	basicos: LineaDiseno[];
 	subtituloBasicos?: string;
 	tituloAdicionales: string;
@@ -207,6 +210,29 @@ function cabecera(marca: MarcaDesprendible, m: ModeloDesprendibleDiseno) {
 		{ text: 'COMPROBANTE DIGITAL', bold: true, fontSize: 7.2, characterSpacing: 1, color: marca.acento, margin: [0, 0, 0, 3] },
 		{ text: `${m.tituloDocumento ?? 'Desprendible de nómina'} · ${m.mes.toLowerCase()}`, bold: true, fontSize: 16, color: marca.oscuro },
 		{ text: m.periodo, bold: true, fontSize: 11.5, color: TEXTO, margin: [0, 4, 0, 0] },
+		...(m.codigoDocumento
+			? [{
+					columns: [
+						{ width: '*', text: '' },
+						{
+							width: 'auto',
+							text: [
+								{ text: 'CÓDIGO ', bold: true, fontSize: 6, characterSpacing: 0.4, color: GRIS },
+								{ text: m.codigoDocumento, bold: true, fontSize: 7.5, color: marca.oscuro },
+								{ text: '   ·   VERSIÓN ', bold: true, fontSize: 6, characterSpacing: 0.4, color: GRIS },
+								{ text: m.versionDocumento ?? '—', bold: true, fontSize: 7.5, color: marca.oscuro },
+								{ text: '   ·   FECHA ', bold: true, fontSize: 6, characterSpacing: 0.4, color: GRIS },
+								{ text: m.fechaGeneracion, bold: true, fontSize: 7.5, color: marca.oscuro }
+							],
+							alignment: 'right',
+							fillColor: marca.fondoSuave,
+							margin: [8, 5, 8, 5]
+						}
+					],
+					columnGap: 0,
+					margin: [0, 7, 0, 0]
+				}]
+			: []),
 		{
 			canvas: [{ type: 'line', x1: 0, y1: 0, x2: ANCHO, y2: 0, lineWidth: 0.8, lineColor: marca.borde }],
 			margin: [0, 10, 0, 14]
