@@ -949,23 +949,18 @@ import { socketUtils } from '$lib/socket';
 									</span>
 								</td>
 								<td class="px-3 py-2.5 text-center">
-									<div class="flex flex-col items-center gap-1">
+									<div class="flex items-center justify-center">
 										<button
 											type="button"
 											role="switch"
 											aria-checked={p.visible_portal !== false}
 											onclick={() => handleTogglePrimaVisible(p.id)}
 											disabled={portalTogglePendingIds.has(p.id) || updatingPrimasPortal}
-											class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors disabled:cursor-wait disabled:opacity-60"
-											style:background-color={p.visible_portal === false ? '#CBD5D1' : 'var(--emerald-600)'}
+											class="status-pill inline-flex min-w-[132px] cursor-pointer select-none justify-center border transition-colors hover:brightness-95 disabled:cursor-wait disabled:opacity-60 {p.visible_portal === false ? '!border-[var(--border-default)] !bg-[rgba(0,0,0,0.05)] !text-[var(--text-muted)]' : '!border-[rgba(22,163,74,0.15)] !bg-[rgba(22,163,74,0.10)] !text-[#166534]'}"
 											title={p.visible_portal === false ? 'Mostrar en el portal del conductor' : 'Ocultar del portal del conductor'}
 										>
-											<span class="sr-only">{p.visible_portal === false ? 'Mostrar en portal' : 'Ocultar del portal'}</span>
-											<span class="h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform" style:transform={p.visible_portal === false ? 'translateX(3px)' : 'translateX(19px)'}></span>
-										</button>
-										<span class="status-pill {p.visible_portal === false ? '!bg-[rgba(0,0,0,0.05)] !text-[var(--text-muted)]' : '!bg-[rgba(22,163,74,0.10)] !text-[#166534]'}">
 											{p.visible_portal === false ? 'Oculta en portal' : 'Visible en portal'}
-										</span>
+										</button>
 									</div>
 								</td>
 								<td class="px-3 py-2.5">
