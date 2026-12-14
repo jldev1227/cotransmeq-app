@@ -216,18 +216,20 @@ function cabecera(marca: MarcaDesprendible, m: ModeloDesprendibleDiseno) {
 						{ width: '*', text: '' },
 						{
 							width: 'auto',
-							table: {
-								widths: ['auto', 'auto', 'auto'],
-								body: [[
-									{ stack: [{ text: 'CÓDIGO', bold: true, fontSize: 5.8, characterSpacing: 0.6, color: GRIS }, { text: m.codigoDocumento, bold: true, fontSize: 7.2, color: marca.oscuro, margin: [0, 2, 0, 0] }], fillColor: marca.fondoSuave, margin: [6, 4, 6, 4] },
-									{ stack: [{ text: 'VERSIÓN', bold: true, fontSize: 5.8, characterSpacing: 0.6, color: GRIS }, { text: m.versionDocumento ?? '—', bold: true, fontSize: 7.2, color: marca.oscuro, margin: [0, 2, 0, 0] }], fillColor: marca.fondoSuave, margin: [6, 4, 6, 4] },
-									{ stack: [{ text: 'FECHA', bold: true, fontSize: 5.8, characterSpacing: 0.6, color: GRIS }, { text: m.fechaGeneracion, bold: true, fontSize: 7.2, color: marca.oscuro, margin: [0, 2, 0, 0] }], fillColor: marca.fondoSuave, margin: [6, 4, 6, 4] }
-								]]
-							},
-							layout: 'noBorders'
+							text: [
+								{ text: 'CÓDIGO ', bold: true, fontSize: 6, characterSpacing: 0.4, color: GRIS },
+								{ text: m.codigoDocumento, bold: true, fontSize: 7.5, color: marca.oscuro },
+								{ text: '   ·   VERSIÓN ', bold: true, fontSize: 6, characterSpacing: 0.4, color: GRIS },
+								{ text: m.versionDocumento ?? '—', bold: true, fontSize: 7.5, color: marca.oscuro },
+								{ text: '   ·   FECHA ', bold: true, fontSize: 6, characterSpacing: 0.4, color: GRIS },
+								{ text: m.fechaGeneracion, bold: true, fontSize: 7.5, color: marca.oscuro }
+							],
+							alignment: 'right',
+							fillColor: marca.fondoSuave,
+							margin: [8, 5, 8, 5]
 						}
 					],
-					columnGap: 4,
+					columnGap: 0,
 					margin: [0, 7, 0, 0]
 				}]
 			: []),
