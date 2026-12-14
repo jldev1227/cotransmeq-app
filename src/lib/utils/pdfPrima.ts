@@ -49,6 +49,17 @@ function fecha(value?: string | Date | null): string {
 		String(date.getMonth() + 1).padStart(2, '0') + '/' + date.getFullYear();
 }
 
+function fechaActualColombia(): string {
+	const partes = new Intl.DateTimeFormat('es-CO', {
+		timeZone: 'America/Bogota',
+		day: '2-digit',
+		month: '2-digit',
+		year: 'numeric'
+	}).formatToParts(new Date());
+	const parte = (tipo: string) => partes.find((item) => item.type === tipo)?.value ?? '';
+	return `${parte('day')}/${parte('month')}/${parte('year')}`;
+}
+
 function periodo(mes: number, anio: number): { titulo: string; rango: string } {
 	if (mes === 6) {
 		return {
@@ -158,6 +169,8 @@ export async function generarPdfPrima(
 			mes: datosPeriodo.titulo,
 			tituloDocumento: 'Desprendible de prima',
 			periodo: datosPeriodo.rango,
+			codigoDocumento: 'RH-FR-30',
+			versionDocumento: '2',
 			basicos,
 			subtituloBasicos: 'Base salarial usada para calcular la prima',
 			tituloAdicionales: 'Liquidación de prima',
@@ -176,7 +189,7 @@ export async function generarPdfPrima(
 			totalDeducciones: moneda(0),
 			neto: moneda(totalPrima),
 			firma,
-			fechaGeneracion: fecha(new Date())
+			fechaGeneracion: fechaActualColombia()
 		},
 		marca
 	);
