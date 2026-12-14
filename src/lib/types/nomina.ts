@@ -439,6 +439,7 @@ export interface Prima {
 	total_base_liquidacion?: number | null;
 
 	estado: PrimaEstado;
+	visible_portal?: boolean;
 	observaciones?: string | null;
 	creado_por?: { id?: string; nombre?: string; apellido?: string };
 	actualizado_por?: { id?: string; nombre?: string; apellido?: string };

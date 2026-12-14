@@ -389,6 +389,37 @@ export const enviarPrimas = async (
 	}
 };
 
+export async function encolarEnvioPrimas(primasIds: string[]) {
+	const response = await apiClient.post<{ success: boolean; data: { job_id: string; total: number } }>(
+		'/api/primas/enviar/cola', { primasIds }
+	);
+	return response.data.data;
+}
+
+export async function estadoEnvioPrimas(jobId: string) {
+	const response = await apiClient.get<{ success: boolean; data: { status: string; total: number; hechos: number; progress: number; result: unknown[]; error?: string } }>(
+		`/api/primas/envios/job/${encodeURIComponent(jobId)}`
+	);
+	return response.data.data;
+}
+
+export async function notificarPrimas(primasIds: string[]) {
+	const response = await apiClient.post<{ success: boolean; data: { total: number; resultados: unknown[] } }>(
+		'/api/primas/notificar', { primasIds }
+	);
+	return response.data.data;
+}
+
+export async function historialEnviosPrima(primaId: string) {
+	const response = await apiClient.get<{ success: boolean; data: any[] }>(`/api/primas/${encodeURIComponent(primaId)}/envios`);
+	return response.data.data;
+}
+
+export async function historialNotificacionesPrima(primaId: string) {
+	const response = await apiClient.get<{ success: boolean; data: any[] }>(`/api/primas/${encodeURIComponent(primaId)}/notificaciones`);
+	return response.data.data;
+}
+
 /**
  * Mock local de preview: arma el preview desde la cache de sessionStorage
  * (cacheadas por la pantalla de Primas al hacer `cargarPrimas`).

@@ -24,7 +24,6 @@
 	let anio: number = new Date().getFullYear();
 	let primaValor: number = 0;
 	let primaPendiente: number | null = null;
-	let estado: 'Pendiente' | 'Pagado' = 'Pendiente';
 	let observaciones = '';
 
 	// Campos manuales del desprendible
@@ -89,7 +88,6 @@
 		anio = prima.anio;
 		primaValor = Number(prima.prima) || 0;
 		primaPendiente = prima.prima_pendiente ?? null;
-		estado = prima.estado || 'Pendiente';
 		observaciones = prima.observaciones || '';
 		tiempo_trabajado_dias = prima.tiempo_trabajado_dias ?? null;
 		sueldo_basico = prima.sueldo_basico ? Number(prima.sueldo_basico) : null;
@@ -106,7 +104,6 @@
 		anio = new Date().getFullYear();
 		primaValor = 0;
 		primaPendiente = null;
-		estado = 'Pendiente';
 		observaciones = '';
 		tiempo_trabajado_dias = null;
 		sueldo_basico = null;
@@ -137,7 +134,9 @@
 			anio: anio,
 			prima: primaValor,
 			prima_pendiente: primaPendiente,
-			estado,
+			// El estado de pago sigue siendo un dato contable legado. Al editar
+			// conservamos su valor; la firma se presenta como un estado separado.
+			estado: prima?.estado ?? 'Pendiente',
 			observaciones: observaciones.trim() || null,
 			tiempo_trabajado_dias,
 			sueldo_basico,
@@ -239,7 +238,7 @@
 				</div>
 			</div>
 
-			<!-- Prima y Prima Pendiente -->
+			<!-- Prima y saldo pendiente -->
 			<div class="pf-grid">
 				<div class="pf-campo">
 					<label for="prima-valor" class="pf-label">
@@ -261,7 +260,7 @@
 					{/if}
 				</div>
 				<div class="pf-campo">
-					<label for="prima-pendiente" class="pf-label">Prima Pendiente (opcional)</label>
+					<label for="prima-pendiente" class="pf-label">Saldo pendiente (opcional)</label>
 					<input
 						id="prima-pendiente"
 						class="pf-input"
@@ -276,14 +275,7 @@
 				</div>
 			</div>
 
-			<!-- Estado -->
-			<div class="pf-campo">
-				<label for="estado" class="pf-label">Estado <span class="pf-req">*</span></label>
-				<select id="estado" class="pf-input" bind:value={estado}>
-					<option value="Pendiente">Pendiente</option>
-					<option value="Pagado">Pagado</option>
-				</select>
-			</div>
+			<p class="pf-ayuda">El estado del documento depende de la firma del conductor. El saldo pendiente es un valor monetario independiente.</p>
 
 			<!-- Observaciones -->
 			<div class="pf-campo">
@@ -478,6 +470,7 @@
 		font-weight: 600;
 		color: #b91c1c;
 	}
+	.pf-ayuda { margin: -4px 0 0; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
 	.pf-spinner {
 		width: 14px;
 		height: 14px;
