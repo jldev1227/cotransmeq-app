@@ -52,16 +52,27 @@ export interface ModeloDesprendibleDiseno {
 	nombre: string;
 	cedula: string;
 	diasLaborados: string;
+	etiquetaDias?: string;
 	cargo: string;
 	/** «SEPTIEMBRE DE 2026». */
 	mes: string;
+	tituloDocumento?: string;
 	/** «Periodo del 21 de agosto de 2026 al 20 de septiembre de 2026». */
 	periodo: string;
 	basicos: LineaDiseno[];
+	subtituloBasicos?: string;
 	tituloAdicionales: string;
+	descripcionAdicionales?: string;
 	adicionales: LineaDiseno[];
+	tituloNovedades?: string;
+	descripcionNovedades?: string;
 	novedades: LineaDiseno[];
 	deducciones: LineaDiseno[];
+	tituloResumen?: string;
+	descripcionResumen?: string;
+	etiquetaIngresos?: string;
+	etiquetaDeducciones?: string;
+	etiquetaNeto?: string;
 	totalIngresos: string;
 	totalDeducciones: string;
 	neto: string;
@@ -194,7 +205,7 @@ function cabecera(marca: MarcaDesprendible, m: ModeloDesprendibleDiseno) {
 			margin: [0, 0, 0, 10]
 		},
 		{ text: 'COMPROBANTE DIGITAL', bold: true, fontSize: 7.2, characterSpacing: 1, color: marca.acento, margin: [0, 0, 0, 3] },
-		{ text: `Desprendible de nómina · ${m.mes.toLowerCase()}`, bold: true, fontSize: 16, color: marca.oscuro },
+		{ text: `${m.tituloDocumento ?? 'Desprendible de nómina'} · ${m.mes.toLowerCase()}`, bold: true, fontSize: 16, color: marca.oscuro },
 		{ text: m.periodo, bold: true, fontSize: 11.5, color: TEXTO, margin: [0, 4, 0, 0] },
 		{
 			canvas: [{ type: 'line', x1: 0, y1: 0, x2: ANCHO, y2: 0, lineWidth: 0.8, lineColor: marca.borde }],
@@ -215,7 +226,7 @@ function identidad(marca: MarcaDesprendible, m: ModeloDesprendibleDiseno) {
 	return [
 		celda('NOMBRE', m.nombre),
 		celda('C.C.', m.cedula),
-		celda('DÍAS LABORADOS', m.diasLaborados),
+		celda(m.etiquetaDias ?? 'DÍAS LABORADOS', m.diasLaborados),
 		celda('CARGO', m.cargo)
 	];
 }
@@ -242,7 +253,7 @@ function tarjetaBasica(marca: MarcaDesprendible, m: ModeloDesprendibleDiseno) {
 					{
 						stack: [
 							{ text: 'Información básica', bold: true, fontSize: 9.5, color: TEXTO },
-							{ text: 'Salario y conceptos ordinarios', fontSize: 6.5, color: GRIS, margin: [0, 1, 0, 0] }
+							{ text: m.subtituloBasicos ?? 'Salario y conceptos ordinarios', fontSize: 6.5, color: GRIS, margin: [0, 1, 0, 0] }
 						],
 						colSpan: 3,
 						margin: [4, 5, 4, 3]
@@ -280,18 +291,18 @@ function tarjetaResumen(marca: MarcaDesprendible, m: ModeloDesprendibleDiseno) {
 				[
 					{
 						stack: [
-							{ text: 'Resumen de pago', bold: true, fontSize: 9.5, color: TEXTO },
-							{ text: 'Valor final del periodo', fontSize: 6.5, color: GRIS, margin: [0, 1, 0, 0] }
+							{ text: m.tituloResumen ?? 'Resumen de pago', bold: true, fontSize: 9.5, color: TEXTO },
+							{ text: m.descripcionResumen ?? 'Valor final del periodo', fontSize: 6.5, color: GRIS, margin: [0, 1, 0, 0] }
 						],
 						colSpan: 2,
 						margin: [4, 4, 4, 3]
 					},
 					{}
 				],
-				fila('Total ingresos', m.totalIngresos),
-				fila('Total deducciones', m.totalDeducciones, ROJO),
+				fila(m.etiquetaIngresos ?? 'Total ingresos', m.totalIngresos),
+				fila(m.etiquetaDeducciones ?? 'Total deducciones', m.totalDeducciones, ROJO),
 				[
-					{ text: 'NETO A PAGAR', bold: true, fontSize: 10, color: '#FFFFFF', fillColor: marca.acento, margin: [4, 5, 2, 5] },
+					{ text: (m.etiquetaNeto ?? 'NETO A PAGAR').toUpperCase(), bold: true, fontSize: 10, color: '#FFFFFF', fillColor: marca.acento, margin: [4, 5, 2, 5] },
 					{ text: m.neto, bold: true, fontSize: 10, alignment: 'right', color: '#FFFFFF', fillColor: marca.acento, margin: [2, 5, 4, 5] }
 				]
 			]
@@ -365,8 +376,8 @@ export function paginaPrincipalDiseno2(m: ModeloDesprendibleDiseno, marca: Marca
 		{ ...tarjetaBasica(marca, m), margin: [0, 8, 0, 0] },
 		{
 			columns: [
-				tarjeta(marca, m.tituloAdicionales, 'Bonos, recargos OTROS, PAREX y GEOPARK, pernoctes y disponibilidad', m.adicionales),
-				tarjeta(marca, 'Novedades y otros conceptos', 'Vacaciones y conceptos adicionales', m.novedades)
+				tarjeta(marca, m.tituloAdicionales, m.descripcionAdicionales ?? 'Bonos, recargos OTROS, PAREX y GEOPARK, pernoctes y disponibilidad', m.adicionales),
+				tarjeta(marca, m.tituloNovedades ?? 'Novedades y otros conceptos', m.descripcionNovedades ?? 'Vacaciones y conceptos adicionales', m.novedades)
 			],
 			columnGap: 8,
 			margin: [0, 8, 0, 0]

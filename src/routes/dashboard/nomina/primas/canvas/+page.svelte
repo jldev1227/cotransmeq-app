@@ -30,16 +30,19 @@
 		editarPrima,
 		eliminarPrima as eliminarPrimaApi,
 		previewPrimas,
-		enviarPrimas,
+		encolarEnvioPrimas,
+		estadoEnvioPrimas,
+		notificarPrimas,
+		historialEnviosPrima,
+		historialNotificacionesPrima,
 		togglePrimaPortalVisible,
-		obtenerPrimaConFirma,
-		obtenerFirmaPrima,
 		obtenerPrimaFirmaEnriquecida
 	} from '$lib/api/nomina';
-	import type { Prima, CreatePrimaPayload, PrimasStats, PrimaEstado } from '$lib/types/nomina';
+	import type { Prima, CreatePrimaPayload, PrimasStats } from '$lib/types/nomina';
 	import PrimaFormModal from '$lib/components/nomina/PrimaFormModal.svelte';
 	import ModalUrlSync, { type EstadoModalURL } from '$lib/components/navigation/ModalUrlSync.svelte';
 	import { generarPdfPrima } from '$lib/utils/pdfPrima';
+import { socketUtils } from '$lib/socket';
 	import UniverToolbar from '$lib/components/univer/UniverToolbar.svelte';
 	import SelectorCanvasNomina from '$lib/components/univer/SelectorCanvasNomina.svelte';
 	import {
@@ -50,14 +53,15 @@
 		Edit,
 		Eye,
 		EyeOff,
-		Pencil,
 		Plus,
 		Send,
 		Sparkles,
 		Trash2,
 		TrendingUp,
 		X,
-		XCircle
+		XCircle,
+		History,
+		Bell
 	} from 'lucide-svelte';
 
 	type Direccion = 'asc' | 'desc';
@@ -124,6 +128,7 @@
 	>([]);
 	let previewPrimasLoading = $state(false);
 	let sendingPrimasEmails = $state(false);
+	let envioProgress = $state(0);
 	let sendPrimasResults = $state<
 		Array<{
 			primaId: string;
@@ -135,6 +140,8 @@
 		}>
 	>([]);
 	let sendPrimasComplete = $state(false);
+	let historyPrima = $state<{ prima: Prima; loading: boolean; envios: any[]; notificaciones: any[] } | null>(null);
+	let notifyingPrimas = $state(false);
 	const referenciasModal = $derived<EstadoModalURL[]>([
 		{ key: 'form-prima', id: primaToEdit?.id, open: showPrimaFormModal },
 		{ key: 'eliminar-prima', id: primaToDelete ?? undefined, open: showDeletePrimaModal },
@@ -196,7 +203,7 @@
 				params.sortOrder = filtros.dirPrima;
 			}
 			const t0 = performance.now();
-			const r: any = await obtenerPrimas(params);
+		const r: any = await obtenerPrimas(params);
 			const dt = Math.round(performance.now() - t0);
 			primas = r.data?.primas || r.data || [];
 
@@ -296,12 +303,11 @@
 		try {
 			downloadingPrimaPdf = p.id;
 			const firmas: any[] = [];
-			let firmaOrigen: 'prima' | 'nomina' | null = null;
+			let firmaOrigen: 'prima' | null = null;
 
 			// 1) PRIORIDAD: Firma propia de la prima (vía endpoint enriquecido del dashboard)
 			//    Este endpoint usa auth de admin, por lo que funciona aunque no haya
-			//    sesión de portal del conductor. El backend aplica fallback automático
-			//    a firma de nómina del mismo conductor del mismo mes/año (±1 mes).
+			//    sesión de portal del conductor. Solo cuenta la firma de esta prima.
 			let firmaEnriquecida: Awaited<ReturnType<typeof obtenerPrimaFirmaEnriquecida>>;
 			try {
 				firmaEnriquecida = await obtenerPrimaFirmaEnriquecida(p.id);
@@ -323,7 +329,7 @@
 					presignedUrl: firmaEnriquecida.presignedUrl,
 					fecha_firma: firmaEnriquecida.fecha_firma
 				});
-				firmaOrigen = firmaEnriquecida.origen || 'prima';
+				firmaOrigen = 'prima';
 			}
 
 			await generarPdfPrima(p, firmas);
@@ -331,12 +337,12 @@
 				const msg =
 					firmaOrigen === 'prima'
 						? 'PDF generado con firma de prima del conductor'
-						: 'PDF generado con firma del desprendible (mismo periodo)';
+					: 'PDF generado con firma de la prima';
 				toast.success(msg);
 			} else {
 				toast('PDF generado sin firma', {
 					description:
-						'El conductor aún no ha firmado esta prima ni el desprendible del mismo periodo.',
+						'El desprendible incluye el sello de aprobación de la empresa y queda pendiente de firma del conductor.',
 					duration: 5000
 				});
 			}
@@ -367,12 +373,6 @@
 		return nombres[mes] || 'N/A';
 	}
 
-	function getPrimaEstadoColor(e: PrimaEstado): string {
-		return e === 'Pagado'
-			? 'bg-[rgba(22, 163, 74,0.10)] text-[var(--emerald-700)]'
-			: 'bg-[rgba(245,158,11,0.10)] text-[#92400E]';
-	}
-
 	function getPrimaFirmaInfo(p: Prima): { label: string; classes: string; icon: any } {
 		const raw: any = p as any;
 		const firmadoFlag =
@@ -395,7 +395,7 @@
 			};
 		}
 		return {
-			label: 'Sin firmar',
+				label: 'Pendiente de firmar',
 			classes: 'bg-[var(--bg-base)] text-[var(--text-muted)]',
 			icon: XCircle
 		};
@@ -415,6 +415,7 @@
 		try {
 			const ids = Array.from(selectedPrimas);
 			await togglePrimaPortalVisible(ids, visible);
+			primas = primas.map((prima) => ids.includes(prima.id) ? { ...prima, visible_portal: visible } : prima);
 			toast.success(
 				`${ids.length} prima(s) ${visible ? 'visibles en portal' : 'ocultas del portal'}`
 			);
@@ -425,8 +426,10 @@
 
 	async function handleTogglePrimaVisible(id: string) {
 		try {
-			await togglePrimaPortalVisible([id], true);
-			toast.success('Prima visible en el portal del conductor');
+			const visible = primas.find((prima) => prima.id === id)?.visible_portal === false;
+			await togglePrimaPortalVisible([id], visible);
+			primas = primas.map((prima) => prima.id === id ? { ...prima, visible_portal: visible } : prima);
+			toast.success(visible ? 'Prima visible en el portal del conductor' : 'Prima oculta del portal del conductor');
 		} catch (err: any) {
 			toast.error(err?.response?.data?.message || 'Error al cambiar visibilidad');
 		}
@@ -458,19 +461,72 @@
 			toast.error('No hay conductores con email válido');
 			return;
 		}
+		let unsubscribeProgress: (() => void) | undefined;
+		let unsubscribeComplete: (() => void) | undefined;
 		try {
 			sendingPrimasEmails = true;
-			const r = await enviarPrimas(idsToSend);
-			sendPrimasResults = r.resultados ?? [];
+			envioProgress = 0;
+			const { job_id } = await encolarEnvioPrimas(idsToSend);
+			const onProgress = (event: any) => { if (event?.job_id === job_id) envioProgress = Number(event.progress) || envioProgress; };
+			const onComplete = (event: any) => { if (event?.job_id === job_id) envioProgress = 100; };
+			unsubscribeProgress = socketUtils.on('envio-primas:progress', onProgress);
+			unsubscribeComplete = socketUtils.on('envio-primas:complete', onComplete);
+			let estado = await estadoEnvioPrimas(job_id);
+			while (estado.status === 'queued' || estado.status === 'running') {
+				await new Promise((resolve) => setTimeout(resolve, 800));
+				estado = await estadoEnvioPrimas(job_id);
+				envioProgress = Math.max(envioProgress, Number(estado.progress) || 0);
+			}
+			if (estado.status === 'error') throw new Error(estado.error || 'Falló el envío en cola.');
+			sendPrimasResults = (estado.result as any[] ?? []).map((item) => ({
+				primaId: item.primaId,
+				conductor: item.conductor,
+				email: item.email,
+				status: item.estado === 'ENVIADO' ? 'enviado' as const : 'error' as const,
+				message: item.error,
+				portalLink: item.portalLink
+			}));
 			sendPrimasComplete = true;
-			const ok = r.enviados ?? 0;
-			const err = r.errores ?? 0;
+			const ok = sendPrimasResults.filter((r) => r.status === 'enviado').length;
+			const err = sendPrimasResults.filter((r) => r.status === 'error').length;
 			toast.success(`${ok} email(s) enviado(s)${err ? `, ${err} con error` : ''}`);
 			selectedPrimas = new Set();
 		} catch (err: any) {
-			toast.error(err?.response?.data?.message || 'Error al enviar primas');
+			toast.error(err?.response?.data?.message || err?.message || 'Error al enviar primas');
 		} finally {
+			unsubscribeProgress?.();
+			unsubscribeComplete?.();
+			envioProgress = 0;
 			sendingPrimasEmails = false;
+		}
+	}
+
+	async function notificarSeleccionPrimas() {
+		const ids = [...selectedPrimas];
+		if (!ids.length) return toast.error('Selecciona al menos una prima');
+		try {
+			notifyingPrimas = true;
+			const r = await notificarPrimas(ids);
+			toast.success(`Aviso in app registrado para ${r.total} prima(s). Puedes repetirlo cuando lo necesites.`);
+			selectedPrimas = new Set();
+		} catch (error: any) {
+			toast.error(error?.response?.data?.message || 'No se pudieron enviar los avisos in app');
+		} finally {
+			notifyingPrimas = false;
+		}
+	}
+
+	async function abrirHistorialPrima(prima: Prima) {
+		historyPrima = { prima, loading: true, envios: [], notificaciones: [] };
+		try {
+			const [envios, notificaciones] = await Promise.all([
+				historialEnviosPrima(prima.id),
+				historialNotificacionesPrima(prima.id)
+			]);
+			if (historyPrima?.prima.id === prima.id) historyPrima = { prima, loading: false, envios, notificaciones };
+		} catch (error: any) {
+			toast.error(error?.response?.data?.message || 'No se pudo cargar el historial de envíos');
+			if (historyPrima?.prima.id === prima.id) historyPrima = { ...historyPrima, loading: false };
 		}
 	}
 
@@ -544,8 +600,8 @@
 		<div class="stat-card">
 			<div class="flex items-center justify-between">
 				<div class="min-w-0">
-					<p class="stat-label">Pendientes</p>
-					<p class="stat-value">{statsPrimas.totalPendientes}</p>
+					<p class="stat-label">Pendiente de firma</p>
+					<p class="stat-value">{primas.filter((p: any) => !p.firmado).length}</p>
 				</div>
 				<div
 					class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-[rgba(234,179,8,0.12)]"
@@ -557,8 +613,8 @@
 		<div class="stat-card">
 			<div class="flex items-center justify-between">
 				<div class="min-w-0">
-					<p class="stat-label">Pagadas</p>
-					<p class="stat-value">{statsPrimas.totalPagados}</p>
+					<p class="stat-label">Firmadas</p>
+					<p class="stat-value">{primas.filter((p: any) => !!p.firmado).length}</p>
 				</div>
 				<div
 					class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-[rgba(34,197,94,0.12)]"
@@ -648,6 +704,14 @@
 						<XCircle class="h-3.5 w-3.5" />Ocultar
 					</button>
 					<button
+						onclick={notificarSeleccionPrimas}
+						disabled={notifyingPrimas}
+						class="btn-secondary min-h-0 gap-1.5 px-2.5 py-1.5 text-xs"
+						title="Enviar aviso in app, separado del correo"
+					>
+						<Bell class="h-3.5 w-3.5" />{notifyingPrimas ? 'Notificando…' : 'Notificar en app'}
+					</button>
+					<button
 						onclick={abrirPreviewPrimas}
 						class="btn-primary min-h-0 gap-1.5 px-3 py-1.5 text-xs"
 					>
@@ -702,9 +766,9 @@
 							<th class="text-center">Periodo</th>
 							<th class="text-center">Días</th>
 							<th class="text-right">Prima</th>
-							<th class="text-right">Prima Pendiente</th>
-							<th class="text-center">Estado</th>
-							<th class="text-center">Firmado</th>
+							<th class="text-right">Saldo pendiente</th>
+							<th class="text-center">Estado de firma</th>
+							<th class="text-center">Portal</th>
 							<th class="text-center">Acciones</th>
 						</tr>
 					</thead>
@@ -760,11 +824,6 @@
 									{/if}
 								</td>
 								<td class="px-3 py-2.5 text-center">
-									<span class="status-pill {getPrimaEstadoColor(p.estado)}">
-										{p.estado}
-									</span>
-								</td>
-								<td class="px-3 py-2.5 text-center">
 									<span
 										class="status-pill {firma.classes}"
 										title={p.firmado
@@ -775,14 +834,30 @@
 										{firma.label}
 									</span>
 								</td>
-								<td class="px-3 py-2.5">
-									<div class="flex items-center justify-center gap-1">
+								<td class="px-3 py-2.5 text-center">
+									<div class="inline-flex items-center gap-1.5">
+										<span class="status-pill {p.visible_portal === false ? '!bg-[rgba(0,0,0,0.05)] !text-[var(--text-muted)]' : '!bg-[rgba(22,163,74,0.10)] !text-[#166534]'}">
+											{#if p.visible_portal === false}<EyeOff class="h-3 w-3" />{:else}<Eye class="h-3 w-3" />{/if}
+											{p.visible_portal === false ? 'Oculta en portal' : 'Visible en portal'}
+										</span>
 										<button
 											onclick={() => handleTogglePrimaVisible(p.id)}
 											class="apple-transition rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[rgba(37,99,235,0.08)] hover:text-[#2563EB]"
-											title="Hacer visible en portal del conductor"
+											title={p.visible_portal === false ? 'Mostrar en el portal del conductor' : 'Ocultar del portal del conductor'}
+											aria-label={p.visible_portal === false ? 'Mostrar en el portal' : 'Ocultar del portal'}
 										>
-											<Eye class="h-3.5 w-3.5" />
+											{#if p.visible_portal === false}<EyeOff class="h-3.5 w-3.5" />{:else}<Eye class="h-3.5 w-3.5" />{/if}
+										</button>
+									</div>
+								</td>
+								<td class="px-3 py-2.5">
+									<div class="flex items-center justify-center gap-1">
+										<button
+											onclick={() => abrirHistorialPrima(p)}
+											class="apple-transition rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[rgba(22,163,74,0.08)] hover:text-[var(--emerald-600)]"
+											title="Historial de correos y avisos in app"
+										>
+											<History class="h-3.5 w-3.5" />
 										</button>
 										<button
 											onclick={() => handleDescargarPdfPrima(p)}
@@ -1077,7 +1152,7 @@
 								<div
 									class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"
 								></div>
-								Enviando...
+								En cola… {envioProgress}%
 							{:else}
 								<Send class="h-4 w-4" />
 								Enviar {previewPrimaItems.filter((p) => p.canSend).length} Email(s)
@@ -1087,6 +1162,52 @@
 				{/if}
 			</div>
 		</div>
+	</div>
+{/if}
+
+{#if historyPrima}
+	<div class="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" role="presentation" onclick={() => (historyPrima = null)}>
+		<section class="confirm-card relative max-h-[85vh] w-full max-w-3xl overflow-y-auto p-0" role="dialog" aria-modal="true" aria-label="Historial de envíos de prima" onclick={(event) => event.stopPropagation()}>
+			<header class="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-base)] px-5 py-4">
+				<div>
+					<p class="text-xs font-semibold uppercase tracking-wide text-[var(--emerald-700)]">Historial de comunicaciones</p>
+					<h2 class="text-lg font-semibold text-[var(--text-primary)]">{historyPrima.prima.conductor?.nombre} {historyPrima.prima.conductor?.apellido} · {getPrimaMesLabel(historyPrima.prima.mes)} {historyPrima.prima.anio}</h2>
+				</div>
+				<button class="btn-secondary min-h-0 px-3 py-2" onclick={() => (historyPrima = null)}><X class="h-4 w-4" />Cerrar</button>
+			</header>
+			<div class="space-y-6 p-5">
+				{#if historyPrima.loading}
+					<CargaMascota texto="Cargando historial…" />
+				{:else}
+					<section>
+						<h3 class="mb-2 flex items-center gap-2 font-semibold text-[var(--text-primary)]"><Send class="h-4 w-4" />Correos enviados</h3>
+						{#if historyPrima.envios.length}
+							<div class="space-y-2">
+								{#each historyPrima.envios as envio (envio.id)}
+									<div class="list-card flex flex-wrap items-center justify-between gap-3 p-3">
+										<div><p class="text-sm font-semibold">{envio.email_destino}</p><p class="text-xs text-[var(--text-muted)]">{envio.asunto} · {new Date(envio.created_at).toLocaleString('es-CO')}</p>{#if envio.error}<p class="mt-1 text-xs text-red-700">{envio.error}</p>{/if}</div>
+										<span class="status-pill {envio.estado === 'ENVIADO' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}">{envio.estado}</span>
+									</div>
+								{/each}
+							</div>
+						{:else}<p class="text-sm text-[var(--text-muted)]">Aún no se han enviado correos.</p>{/if}
+					</section>
+					<section>
+						<h3 class="mb-2 flex items-center gap-2 font-semibold text-[var(--text-primary)]"><Bell class="h-4 w-4" />Avisos in app</h3>
+						{#if historyPrima.notificaciones.length}
+							<div class="space-y-2">
+								{#each historyPrima.notificaciones as aviso (aviso.id)}
+									<div class="list-card flex flex-wrap items-center justify-between gap-3 p-3">
+										<div><p class="text-sm font-semibold">{aviso.titulo}</p><p class="text-xs text-[var(--text-muted)]">{aviso.cuerpo} · {new Date(aviso.created_at).toLocaleString('es-CO')}</p>{#if aviso.error_push}<p class="mt-1 text-xs text-amber-800">{aviso.error_push}</p>{/if}</div>
+										<span class="status-pill bg-[var(--bg-base)] text-[var(--text-secondary)]">{aviso.estado_push}</span>
+									</div>
+								{/each}
+							</div>
+						{:else}<p class="text-sm text-[var(--text-muted)]">Aún no se han enviado avisos in app.</p>{/if}
+					</section>
+				{/if}
+			</div>
+		</section>
 	</div>
 {/if}
 

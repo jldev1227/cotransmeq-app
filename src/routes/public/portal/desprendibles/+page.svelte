@@ -73,6 +73,7 @@
     prima: number;
     prima_pendiente?: number | null;
     estado: string;
+    visible_portal?: boolean;
     observaciones?: string | null;
     es_cotransmeq?: boolean;
     conductor_id?: string;
@@ -215,7 +216,7 @@
   // 1) Intenta el endpoint dedicado /conductor-portal/primas
   // 2) Si no existe, arma la lista deduplicando desde `prima_asociada` de los
   //    desprendibles ya cargados.
-  // 3) Filtra por visibilidad (sessionStorage 'primas_portal_visibility').
+  // 3) El backend devuelve únicamente las primas habilitadas para el portal.
   async function cargarPrimas() {
     loadingPrimas = true;
     try {
@@ -243,15 +244,6 @@
             });
           }
         }
-      }
-
-      // 3) Visibilidad (mock)
-      try {
-        const raw = sessionStorage.getItem('primas_portal_visibility') || '{}';
-        const map: Record<string, boolean> = JSON.parse(raw);
-        list = list.filter((p) => map[p.id] !== false); // default: visible
-      } catch {
-        /* ignore */
       }
 
       // Ordenar por año/mes desc
