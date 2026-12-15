@@ -93,7 +93,7 @@ function nombreConductor(prima: Prima): string {
 
 export async function generarPdfPrima(
 	prima: Prima,
-	firmas: FirmaConUrl[] = [],
+	firmas: Array<Pick<FirmaConUrl, 'presignedUrl'>> = [],
 	salida: 'abrir' | 'base64' = 'abrir'
 ): Promise<void | string> {
 	const pdfMake = await cargarPdfMake();
