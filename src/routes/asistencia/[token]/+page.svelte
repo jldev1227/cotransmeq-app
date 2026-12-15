@@ -838,7 +838,7 @@
 							{/if}
 
 							<!-- Firma -->
-							<SignatureCanvas bind:value={firma} error={errors.firma} disabled={isSubmitting} />
+							<SignatureCanvas bind:value={firma} bind:error={errors.firma} disabled={isSubmitting} />
 
 							<!-- Submit: botón primario global (estilo app) -->
 							<div class="pt-2">
