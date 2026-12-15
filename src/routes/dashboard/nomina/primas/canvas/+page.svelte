@@ -501,7 +501,7 @@ import { socketUtils } from '$lib/socket';
 					const firmaPrima = await obtenerPrimaFirmaEnriquecida(prima.id);
 					const base64 = await generarPdfPrima(
 						prima,
-						firmaPrima?.presignedUrl ? [{ presignedUrl: firmaPrima.presignedUrl, fecha_firma: firmaPrima.fecha_firma }] : [],
+						firmaPrima?.presignedUrl ? [{ presignedUrl: firmaPrima.presignedUrl }] : [],
 						'base64'
 					);
 					if (!base64) throw new Error('El PDF no se generó');
