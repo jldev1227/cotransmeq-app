@@ -55,14 +55,13 @@ export interface RespuestaAsistencia {
 	firma: string;
 	ip_address: string;
 	user_agent: string;
-	device_fingerprint: string;
+	device_fingerprint?: string | null;
 	created_at: string;
 }
 
 /**
- * Lo que devuelve la verificación pública del QR: si este dispositivo ya
- * firmó, a nombre de quién y cuándo. Desde oct-2026 no trae documento,
- * teléfono, firma ni nada más de la firma guardada.
+ * Respuesta de compatibilidad para clientes antiguos. Las asistencias ya no
+ * verifican ni limitan diligenciamientos por dispositivo.
  */
 export interface ConfirmacionAsistencia {
 	respondido: boolean;
@@ -106,7 +105,7 @@ export interface CreateRespuestaInput {
 	pertenece_comite?: boolean;
 	nombre_comite?: string;
 	firma: string; // Base64
-	device_fingerprint: string;
+	device_fingerprint?: string;
 }
 
 export interface GetFormulariosParams {
@@ -328,16 +327,10 @@ class AsistenciasAPI {
 		return result.data;
 	}
 
-	async verificarRespuesta(
-		token: string,
-		deviceFingerprint: string
-	): Promise<ConfirmacionAsistencia> {
-		const response = await fetch(
-			`${this.publicUrl}/${token}/verificar?device_fingerprint=${encodeURIComponent(deviceFingerprint)}`,
-			{
-				headers: { 'Content-Type': 'application/json' }
-			}
-		);
+	async verificarRespuesta(token: string): Promise<ConfirmacionAsistencia> {
+		const response = await fetch(`${this.publicUrl}/${token}/verificar`, {
+			headers: { 'Content-Type': 'application/json' }
+		});
 
 		if (!response.ok) {
 			throw new Error('Error al verificar la respuesta');

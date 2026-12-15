@@ -9,17 +9,15 @@
 		type FormularioAsistencia,
 		type ConfirmacionAsistencia
 	} from '$lib/api/asistencias';
-	import { getDeviceFingerprint } from '$lib/utils/fingerprint';
 	import SignatureCanvas from '$lib/components/asistencias/SignatureCanvas.svelte';
 	import SuccessAnimation from '$lib/components/asistencias/SuccessAnimation.svelte';
 
 	let token = '';
 	let formulario: FormularioAsistencia | null = null;
 	let yaRespondio = false;
-	/// Solo nombre y fecha: la verificación pública ya no devuelve documento,
-	/// teléfono ni firma (los entregaba sin sesión a quien tuviera el QR).
+	/// Se conserva el estado por compatibilidad visual; el flujo ya no consulta
+	/// la huella ni impide volver a diligenciar.
 	let confirmacion: ConfirmacionAsistencia | null = null;
-	let deviceFingerprint = '';
 	let isLoading = true;
 	let isSubmitting = false;
 	let showSuccessAnimation = false;
@@ -55,9 +53,6 @@
 	onMount(async () => {
 		token = $page.params.token ?? '';
 
-		// Obtener fingerprint del dispositivo
-		deviceFingerprint = await getDeviceFingerprint();
-
 		// Cargar formulario
 		await cargarFormulario();
 	});
@@ -65,13 +60,9 @@
 	async function cargarFormulario() {
 		isLoading = true;
 		try {
-			// Primero verificar si ya respondió (antes de cargar el formulario completo)
-			const verificacion = await asistenciasAPI.verificarRespuesta(token, deviceFingerprint);
-
-			yaRespondio = verificacion.respondido;
-			confirmacion = verificacion.respondido ? verificacion : null;
-
-			// Obtener formulario
+			// La asistencia admite múltiples diligenciamientos desde cualquier dispositivo.
+			yaRespondio = false;
+			confirmacion = null;
 			formulario = await asistenciasAPI.obtenerFormularioPorToken(token);
 		} catch (error: any) {
 			toast.error(error.message || 'Formulario no encontrado');
@@ -132,12 +123,6 @@
 			return;
 		}
 
-		// Validar nuevamente si ya respondió antes de enviar
-		if (yaRespondio) {
-			toast.error('Ya has enviado una respuesta para este formulario');
-			return;
-		}
-
 		isSubmitting = true;
 
 		try {
@@ -148,8 +133,7 @@
 				numero_telefono: numeroTelefono.trim(),
 				pertenece_comite: perteneceComite,
 				nombre_comite: perteneceComite === true ? nombreComite.trim() : undefined,
-				firma,
-				device_fingerprint: deviceFingerprint
+				firma
 			});
 
 			// Mostrar animación de éxito
