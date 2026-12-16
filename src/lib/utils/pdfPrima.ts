@@ -10,6 +10,7 @@ import type { Prima, FirmaConUrl } from '$lib/types/nomina';
 import { imageToBase64Url } from '$lib/utils/pdfUtils';
 import { blobDePdf, cargarPdfMake } from '$lib/utils/pdfmake-cargar';
 import { logoPngDataUrl } from '$lib/utils/pdfControlDias';
+import { rangoPrimaPdf } from '$lib/utils/periodoPrima';
 
 function safeValue<T>(val: T | null | undefined, def: T): T {
 	return val !== undefined && val !== null ? val : def;
@@ -30,50 +31,6 @@ function formatDateDDMMYYYY(value: string | Date | null | undefined): string {
 	const day = String(d.getDate()).padStart(2, '0');
 	const month = String(d.getMonth() + 1).padStart(2, '0');
 	return `${day}/${month}/${d.getFullYear()}`;
-}
-
-const MESES_NOMBRES = [
-	'',
-	'Enero',
-	'Febrero',
-	'Marzo',
-	'Abril',
-	'Mayo',
-	'Junio',
-	'Julio',
-	'Agosto',
-	'Septiembre',
-	'Octubre',
-	'Noviembre',
-	'Diciembre'
-];
-
-function formatDateLong(value: string | Date | null | undefined): string {
-	if (!value) return '';
-	const d = value instanceof Date ? value : new Date(value);
-	if (isNaN(d.getTime())) return '';
-	const day = String(d.getDate()).padStart(2, '0');
-	const month = String(d.getMonth() + 1).padStart(2, '0');
-	return `${day}/${month}/${d.getFullYear()}`;
-}
-
-function computePeriodoFechas(mes: number, anio: number): { inicio: string; fin: string } {
-	const inicio =
-		mes === 6
-			? new Date(anio, 0, 1)
-			: mes === 12
-				? new Date(anio, 6, 1)
-				: new Date(anio, mes - 1, 1);
-	const fin =
-		mes === 6
-			? new Date(anio, 5, 30)
-			: mes === 12
-				? new Date(anio, 11, 30)
-				: new Date(anio, mes, 0);
-	return {
-		inicio: formatDateLong(inicio),
-		fin: formatDateLong(fin)
-	};
 }
 
 function getNombreCompleto(prima: Prima): string {
@@ -139,7 +96,7 @@ export async function generarPdfPrima(
 	const fechaLiquidacion = formatDateDDMMYYYY(
 		prima.created_at ? new Date(prima.created_at) : new Date(anio, mes, 0)
 	);
-	const { inicio: periodoInicio, fin: periodoFin } = computePeriodoFechas(mes, anio);
+	const { inicio: periodoInicio, fin: periodoFin } = rangoPrimaPdf(prima);
 
 	const tiempoTrabajadoDias = Number(safeValue(prima.tiempo_trabajado_dias, 0));
 	const sueldoBasico = Number(safeValue(prima.sueldo_basico, 0));

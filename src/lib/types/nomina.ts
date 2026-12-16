@@ -432,6 +432,8 @@ export interface Prima {
 	prima_pendiente?: number | null;
 
 	// Campos manuales del desprendible de prima
+	fecha_inicio_periodo?: string | null;
+	fecha_fin_periodo?: string | null;
 	tiempo_trabajado_dias?: number | null;
 	sueldo_basico?: number | null;
 	auxilio_transporte?: number | null;
@@ -458,6 +460,8 @@ export interface CreatePrimaPayload {
 	prima_pendiente?: number | null;
 
 	// Campos manuales del desprendible de prima
+	fecha_inicio_periodo?: string | null;
+	fecha_fin_periodo?: string | null;
 	tiempo_trabajado_dias?: number | null;
 	sueldo_basico?: number | null;
 	auxilio_transporte?: number | null;
