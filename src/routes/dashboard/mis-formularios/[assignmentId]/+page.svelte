@@ -101,14 +101,18 @@
 	let guardando = $state(false);
 	let vehiculos = $state<{ id: string; placa: string }[]>([]);
 
-	function encontrarLookupVehiculo(version: FormVersionDto | null): FormFieldDto | null {
+	function encontrarLookupVehiculo(
+		version: FormVersionDto | null,
+		requiereContexto = false
+	): FormFieldDto | null {
 		const visitar = (fields: FormFieldDto[]): FormFieldDto | null => {
 			for (const field of fields) {
 				if (
 					field.type === 'LOOKUP' &&
 					field.config.source === 'VEHICLE' &&
-					field.config.bindContext === 'vehicleId'
-				) return field;
+					(!requiereContexto || field.config.bindContext === 'vehicleId')
+				)
+					return field;
 				const nested = visitar(field.children ?? []);
 				if (nested) return nested;
 			}
@@ -122,6 +126,7 @@
 	}
 
 	const lookupVehiculo = $derived(encontrarLookupVehiculo(definicion));
+	const lookupVehiculoContextual = $derived(encontrarLookupVehiculo(definicion, true));
 
 	function idDeLookup(value: unknown): string {
 		return value && typeof value === 'object' && typeof (value as { id?: unknown }).id === 'string'
@@ -271,7 +276,11 @@
 	async function cargarVehiculos() {
 		try {
 			const respuesta: any = await vehiculosAPI.getAll();
-			const lista = Array.isArray(respuesta?.data) ? respuesta.data : (respuesta ?? []);
+			/// Axios devuelve el cuerpo dentro de `data`; el endpoint también envuelve
+			/// su catálogo en `data`. Antes se intentaba hacer `.map()` sobre el objeto
+			/// Axios y el catch silencioso dejaba todas las inspecciones sin selector.
+			const cuerpo = respuesta?.data;
+			const lista = Array.isArray(cuerpo) ? cuerpo : Array.isArray(cuerpo?.data) ? cuerpo.data : [];
 			vehiculos = ordenarPorEtiqueta(
 				lista.map((v: any) => ({ id: v.id, placa: v.placa })).filter((v: any) => v.id && v.placa),
 				(v) => v.placa
@@ -356,14 +365,15 @@
 	/// Mantiene el contexto técnico en sync con el LOOKUP condicional. Si la rama
 	/// de vehículo se oculta, se quita el vehículo del borrador también.
 	$effect(() => {
-		const field = lookupVehiculo;
+		const field = lookupVehiculoContextual;
 		const currentRunner = runner;
 		if (!field || !currentRunner) return;
 		const answer = currentRunner.valueOf(field.id, null);
 		const id = idDeLookup(answer);
-		const placa = answer && typeof answer === 'object'
-			? String((answer as { placa?: unknown }).placa ?? '')
-			: '';
+		const placa =
+			answer && typeof answer === 'object'
+				? String((answer as { placa?: unknown }).placa ?? '')
+				: '';
 		if (id) {
 			if (contexto.vehicleId !== id || contexto.vehiclePlate !== placa) {
 				contexto = { ...contexto, vehicleId: id, vehiclePlate: placa };
@@ -535,10 +545,12 @@
 	// ── Envío ────────────────────────────────────────────────────────────────
 
 	function faltaContexto(): string[] {
-		return contextoRequerido.filter((clave) => !(clave === 'vehicleId' && lookupVehiculo)).filter((clave) => {
-			const valor = contexto[clave];
-			return valor === undefined || valor === null || valor === '';
-		});
+		return contextoRequerido
+			.filter((clave) => !(clave === 'vehicleId' && lookupVehiculoContextual))
+			.filter((clave) => {
+				const valor = contexto[clave];
+				return valor === undefined || valor === null || valor === '';
+			});
 	}
 
 	async function enviar() {
@@ -653,7 +665,7 @@
 				</output>
 			</div>
 
-			{#if contextoRequerido.includes('vehicleId') && !lookupVehiculo}
+			{#if contextoRequerido.includes('vehicleId') && !lookupVehiculoContextual}
 				<div class="contexto__campo">
 					<span class="contexto__label">Vehículo <span class="req">*</span></span>
 					{#if vehiculos.length}
@@ -700,7 +712,7 @@
 					/>
 				{/snippet}
 				{#snippet lookup({ field, value, disabled, inputId, onSelect, onClear })}
-					{#if field.config.source === 'VEHICLE' && field.config.bindContext === 'vehicleId'}
+					{#if field.config.source === 'VEHICLE'}
 						{#if vehiculos.length}
 							<Autocomplete
 								options={vehiculoOptions}
@@ -708,17 +720,21 @@
 								placeholder={value && typeof value === 'object'
 									? String((value as { placa?: unknown }).placa ?? '🔍 Buscar placa...')
 									: '🔍 Buscar placa...'}
-								disabled={disabled}
+								{disabled}
 								{inputId}
 								ariaLabel={field.label}
 								on:select={(e) => {
 									const placa = e.detail.placa ?? e.detail.label;
 									onSelect({ id: e.detail.id, placa });
-									cambiarVehiculo(e.detail.id, placa).catch(reportar);
+									if (field.config.bindContext === 'vehicleId') {
+										cambiarVehiculo(e.detail.id, placa).catch(reportar);
+									}
 								}}
 								on:clear={() => {
 									onClear();
-									cambiarVehiculo('', '').catch(reportar);
+									if (field.config.bindContext === 'vehicleId') {
+										cambiarVehiculo('', '').catch(reportar);
+									}
 								}}
 							/>
 						{:else}
@@ -734,7 +750,12 @@
 						<div class="lookup">
 							<span class="lookup__valor">
 								{value && typeof value === 'object'
-									? String((value as { placa?: unknown; nombre?: unknown; id?: unknown }).placa ?? (value as { nombre?: unknown }).nombre ?? (value as { id?: unknown }).id ?? '')
+									? String(
+											(value as { placa?: unknown; nombre?: unknown; id?: unknown }).placa ??
+												(value as { nombre?: unknown }).nombre ??
+												(value as { id?: unknown }).id ??
+												''
+										)
 									: 'Sin seleccionar'}
 							</span>
 						</div>
