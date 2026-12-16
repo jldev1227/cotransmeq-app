@@ -1,95 +1,63 @@
-/** Genera el desprendible de prima con la misma maqueta del desprendible de nómina. */
+/** Desprendible de prima RH-FR-30, basado en el formato físico de liquidación. */
 import type { Prima, FirmaConUrl } from '$lib/types/nomina';
 import { imageToBase64Url } from '$lib/utils/pdfUtils';
-import { cargarPdfMake } from '$lib/utils/pdfmake-cargar';
+import { blobDePdf, cargarPdfMake } from '$lib/utils/pdfmake-cargar';
 import { logoPngDataUrl } from '$lib/utils/pdfControlDias';
-import {
-	paginaPrincipalDiseno2,
-	type LineaDiseno,
-	type MarcaDesprendible
-} from '$lib/utils/pdfDesprendibleDiseno';
 
-const MARCA: Omit<MarcaDesprendible, 'razonSocial' | 'nit' | 'logo' | 'sello'> & {
-	logoUrl: string;
-	selloUrl: string;
-} = {
-	nombre: 'Cotransmeq',
-	oscuro: '#14532D',
-	suave: '#FFEDD5',
-	acento: '#F97316',
-	borde: '#FED7AA',
-	fondoSuave: '#FFF7ED',
-	logoUrl: '/assets/logo_nombre.webp',
-	selloUrl: '/assets/sello-firma-terceros.webp'
-};
+const ES_COTRANSMEQ = true;
+const MARCA = ES_COTRANSMEQ
+	? { logo: '/assets/logo_nombre.webp', sello: '/assets/sello-firma-terceros.webp', color: '#E87500' }
+	: { logo: '/assets/logo_transmeralda-264.webp', sello: '/assets/sello-firma-terceros.webp', color: '#13845A' };
 
 function numero(value: unknown): number {
-	const parsed = Number(value);
-	return Number.isFinite(parsed) ? parsed : 0;
+	const n = Number(value);
+	return Number.isFinite(n) ? n : 0;
 }
 
-function moneda(value: number): string {
-	return new Intl.NumberFormat('es-CO', {
-		style: 'currency',
-		currency: 'COP',
-		minimumFractionDigits: 0,
-		maximumFractionDigits: 0
-	}).format(value);
+function monto(value: number): string {
+	return new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 }).format(value);
 }
 
-function fecha(value?: string | Date | null): string {
+function fecha(value: string | Date | null | undefined): string {
 	if (!value) return '';
 	if (typeof value === 'string') {
-		const match = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
-		if (match) return match[3] + '/' + match[2] + '/' + match[1];
+		const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
+		if (iso) return iso[3] + '/' + iso[2] + '/' + iso[1];
 	}
-	const date = value instanceof Date ? value : new Date(value);
-	if (Number.isNaN(date.getTime())) return '';
-	return String(date.getDate()).padStart(2, '0') + '/' +
-		String(date.getMonth() + 1).padStart(2, '0') + '/' + date.getFullYear();
+	const d = value instanceof Date ? value : new Date(value);
+	if (Number.isNaN(d.getTime())) return '';
+	return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
 }
 
-function fechaActualColombia(): string {
-	const partes = new Intl.DateTimeFormat('es-CO', {
-		timeZone: 'America/Bogota',
-		day: '2-digit',
-		month: '2-digit',
-		year: 'numeric'
+function fechaHoy(): string {
+	const parts = new Intl.DateTimeFormat('es-CO', {
+		timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric'
 	}).formatToParts(new Date());
-	const parte = (tipo: string) => partes.find((item) => item.type === tipo)?.value ?? '';
-	return `${parte('day')}/${parte('month')}/${parte('year')}`;
+	const get = (type: string) => parts.find((p) => p.type === type)?.value || '';
+	return get('day') + '/' + get('month') + '/' + get('year');
 }
 
-function periodo(mes: number, anio: number): { titulo: string; rango: string } {
-	if (mes === 6) {
-		return {
-			titulo: 'Primer semestre ' + anio,
-			rango: 'Periodo liquidado: 1 de enero al 30 de junio de ' + anio
-		};
-	}
-	if (mes === 12) {
-		return {
-			titulo: 'Segundo semestre ' + anio,
-			rango: 'Periodo liquidado: 1 de julio al 30 de diciembre de ' + anio
-		};
-	}
-	const names = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-	const first = new Date(anio, mes - 1, 1);
-	const last = new Date(anio, mes, 0);
-	return {
-		titulo: (names[mes] || 'Periodo') + ' ' + anio,
-		rango: 'Periodo liquidado: ' + fecha(first) + ' al ' + fecha(last)
-	};
+function periodo(mes: number, anio: number): string {
+	const inicio = mes === 6 ? 1 : mes === 12 ? 7 : mes;
+	const fin = mes === 6 ? 6 : mes === 12 ? 12 : mes;
+	const fechaFin = mes === 12 ? new Date(anio, 11, 30) : new Date(anio, fin, 0);
+	return fecha(new Date(anio, inicio - 1, 1)) + '    a    ' + fecha(fechaFin);
 }
 
-function persona(prima: Prima): any {
-	return (prima as any).conductor || (prima as any).conductores || {};
+function nombrePersona(persona: any): string {
+	return [persona?.nombre, persona?.apellido].filter(Boolean).join(' ').trim();
 }
 
-function nombreConductor(prima: Prima): string {
-	const c = persona(prima);
-	return [c.nombre, c.apellido].filter(Boolean).join(' ').trim() || 'N/A';
-}
+const borde = {
+	hLineWidth: () => 0.5,
+	vLineWidth: () => 0.5,
+	hLineColor: () => '#111111',
+	vLineColor: () => '#111111',
+	paddingLeft: () => 6,
+	paddingRight: () => 6,
+	paddingTop: () => 6,
+	paddingBottom: () => 6
+};
 
 export async function generarPdfPrima(
 	prima: Prima,
@@ -97,102 +65,117 @@ export async function generarPdfPrima(
 	salida: 'abrir' | 'base64' = 'abrir'
 ): Promise<void | string> {
 	const pdfMake = await cargarPdfMake();
+	const conductor: any = (prima as any).conductor || (prima as any).conductores || {};
 	const mes = numero(prima.mes);
 	const anio = numero(prima.anio) || new Date().getFullYear();
-	const tiempo = numero(prima.tiempo_trabajado_dias);
 	const salario = numero(prima.sueldo_basico);
 	const auxilio = numero(prima.auxilio_transporte);
 	const variable = numero(prima.sueldo_variable);
 	const base = prima.total_base_liquidacion != null
-		? numero(prima.total_base_liquidacion)
-		: salario + auxilio + variable;
-	const primaPeriodo = numero(prima.prima);
-	const saldoPendiente = numero(prima.prima_pendiente);
-	const totalPrima = primaPeriodo + saldoPendiente;
-	const estadoFirma = prima.firmado ? 'FIRMADO' : 'PENDIENTE DE FIRMA';
-	const identidad = persona(prima);
-	const datosPeriodo = periodo(mes, anio);
-
+		? numero(prima.total_base_liquidacion) : salario + auxilio + variable;
+	const valor = numero(prima.prima) + numero(prima.prima_pendiente);
 	const [logo, sello] = await Promise.all([
-		logoPngDataUrl(MARCA.logoUrl),
-		logoPngDataUrl(MARCA.selloUrl)
+		logoPngDataUrl(MARCA.logo), logoPngDataUrl(MARCA.sello)
 	]);
 	let firma: string | null = null;
 	if (firmas[0]?.presignedUrl) {
 		try {
 			firma = await imageToBase64Url(firmas[0].presignedUrl);
 		} catch {
-			// Si falla la URL firmada, el comprobante deja el espacio de firma pendiente.
+			// El documento puede consultarse aun si la URL temporal de la firma expiró.
 		}
 	}
 
-	const marca: MarcaDesprendible = {
-		...MARCA,
-		razonSocial: 'SERVICIOS Y TRANSPORTES COTRANSMEQ S.A.S',
-		nit: '901983227',
-		logo,
-		sello
-	};
-	const basicos: LineaDiseno[] = [
-		{ concepto: 'Sueldo básico', valor: moneda(salario) },
-		{ concepto: 'Auxilio de transporte', valor: moneda(auxilio) },
-		{ concepto: 'Salario variable', valor: moneda(variable) },
-		{ concepto: 'Base para liquidación', valor: moneda(base) }
-	];
-	const adicionales: LineaDiseno[] = [
+	const content: any[] = [
 		{
-			concepto: 'Prima del periodo',
-			detalle: 'Valor liquidado para el semestre',
-			cantidad: tiempo + ' días',
-			valor: moneda(primaPeriodo)
+			table: {
+				widths: ['25%', '50%', '25%'],
+				body: [[
+					logo ? { image: logo, fit: [120, 42], alignment: 'center', margin: [0, 3, 0, 0] } : { text: ES_COTRANSMEQ ? 'COTRANSMEQ S.A.S.' : 'TRANSMERALDA S.A.S.', bold: true, fontSize: 9 },
+					{ text: 'LIQUIDACIÓN PRIMA DE SERVICIO', bold: true, fontSize: 13, alignment: 'center', margin: [0, 17, 0, 0] },
+					{
+						table: {
+							widths: ['*', '*'],
+							body: [
+								[{ text: 'Código:', bold: true, fontSize: 8 }, { text: 'RH-FR-30', alignment: 'right', fontSize: 8 }],
+								[{ text: 'Versión:', bold: true, fontSize: 8 }, { text: '2', alignment: 'right', fontSize: 8 }],
+								[{ text: 'Fecha:', bold: true, fontSize: 8 }, { text: fechaHoy(), alignment: 'right', fontSize: 8 }]
+							]
+						},
+						layout: { ...borde, paddingLeft: () => 4, paddingRight: () => 4, paddingTop: () => 2, paddingBottom: () => 2 }
+					}
+				]]
+			},
+			layout: { ...borde, paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0 }
 		},
-		...(saldoPendiente > 0
-			? [{ concepto: 'Saldo pendiente anterior', detalle: 'Valor pendiente reconocido en esta liquidación', valor: moneda(saldoPendiente) }]
-			: [])
-	];
-	const novedades: LineaDiseno[] = [
+		{ text: [{ text: 'FECHA:      ', bold: true }, fecha(prima.created_at || new Date())], fontSize: 10, margin: [0, 22, 0, 8] },
 		{
-			concepto: 'Estado de firma',
-			detalle: prima.firmado ? 'Firma registrada por el conductor' : 'Pendiente de firma del conductor',
-			valor: estadoFirma,
-			colorValor: prima.firmado ? '#166534' : '#A16207'
+			table: {
+				widths: ['*'],
+				body: [[{
+					stack: [
+						{ columns: [{ text: 'NOMBRE:', bold: true, width: 100 }, { text: nombrePersona(conductor) || 'N/A' }] },
+						{ columns: [{ text: 'C.C.:', bold: true, width: 100 }, { text: String(conductor.numero_identificacion || conductor.cedula || 'N/A') }], margin: [0, 4, 0, 0] },
+						{ columns: [{ text: 'PERIODO:', bold: true, width: 100 }, { text: periodo(mes, anio) }], margin: [0, 4, 0, 0] }
+					],
+					fontSize: 10
+				}]]
+			},
+			layout: borde
+		},
+		{
+			table: {
+				widths: ['*'],
+				body: [[{ columns: [
+					{ text: 'TIEMPO TRABAJADO', bold: true },
+					{ text: monto(numero(prima.tiempo_trabajado_dias)) + '   DÍAS', alignment: 'right' }
+				], fontSize: 10 }]]
+			},
+			layout: { ...borde, paddingTop: () => 8, paddingBottom: () => 8 },
+			margin: [0, 20, 0, 20]
+		},
+		{
+			table: {
+				widths: ['*', 70],
+				body: [
+					[{ text: 'SUELDO BÁSICO:' }, { text: monto(salario), alignment: 'right' }],
+					[{ text: 'AUXILIO DE TRANSPORTE' }, { text: monto(auxilio), alignment: 'right' }],
+					[{ text: 'SUELDO VARIABLE' }, { text: variable ? monto(variable) : '-', alignment: 'right' }],
+					[{ text: 'TOTAL BASE DE LIQUIDACIÓN', bold: true }, { text: monto(base), alignment: 'right', bold: true }],
+					[{ text: ' ' }, { text: ' ' }],
+					[{ text: 'VALOR PRIMA DE SERVICIO', color: MARCA.color, bold: true }, { text: monto(valor), alignment: 'right', color: MARCA.color, bold: true }]
+				].map((row) => row.map((cell) => ({ ...cell, fontSize: 10 })))
+			},
+			layout: { ...borde, paddingTop: () => 5, paddingBottom: () => 5 }
+		},
+		{
+			table: {
+				widths: ['*'],
+				body: [[{ stack: [
+					{ text: 'RECIBÍ DE CONFORMIDAD:', bold: true, fontSize: 10 },
+					firma ? { image: firma, fit: [170, 55], margin: [30, 6, 0, 0] } : { text: ' ', margin: [0, 40, 0, 0] }
+				] }]]
+			},
+			layout: borde,
+			margin: [0, 22, 0, 20]
+		},
+		{
+			table: {
+				widths: ['50%', '50%'],
+				body: [
+					[{ text: 'ELABORÓ:', bold: true, fontSize: 10 }, { text: 'APROBÓ:', bold: true, fontSize: 10 }],
+					[
+						{ text: nombrePersona(prima.creado_por) || ' ', fontSize: 10, margin: [0, 35, 0, 0] },
+						{ stack: [
+							...(sello ? [{ image: sello, fit: [110, 50], margin: [0, 2, 0, 0] }] : []),
+							{ text: nombrePersona(prima.actualizado_por) || ' ', fontSize: 9 }
+						] }
+					]
+				]
+			},
+			layout: borde
 		}
 	];
-
-	const content = paginaPrincipalDiseno2(
-		{
-			nombre: nombreConductor(prima),
-			cedula: String(identidad.numero_identificacion || identidad.cedula || 'N/A'),
-			diasLaborados: String(tiempo),
-			etiquetaDias: 'DÍAS RECONOCIDOS',
-			cargo: identidad.cargo || 'Conductor',
-			mes: datosPeriodo.titulo,
-			tituloDocumento: 'Desprendible de prima',
-			periodo: datosPeriodo.rango,
-			codigoDocumento: 'RH-FR-30',
-			versionDocumento: '2',
-			basicos,
-			subtituloBasicos: 'Base salarial usada para calcular la prima',
-			tituloAdicionales: 'Liquidación de prima',
-			descripcionAdicionales: 'Valores reconocidos para este periodo',
-			adicionales,
-			tituloNovedades: 'Estado y detalle',
-			descripcionNovedades: 'Aprobación de la empresa y firma del conductor',
-			novedades,
-			deducciones: [],
-			tituloResumen: 'Resumen de prima',
-			descripcionResumen: 'Valor reconocido para pago',
-			etiquetaIngresos: 'Prima reconocida',
-			etiquetaDeducciones: 'Deducciones',
-			etiquetaNeto: 'Total de prima',
-			totalIngresos: moneda(totalPrima),
-			totalDeducciones: moneda(0),
-			neto: moneda(totalPrima),
-			firma,
-			fechaGeneracion: fechaActualColombia()
-		},
-		marca
-	);
 
 	const docDefinition = {
 		pageSize: 'A4',
@@ -200,15 +183,14 @@ export async function generarPdfPrima(
 		content,
 		defaultStyle: { fontSize: 11 }
 	};
-	const pdf = pdfMake.createPdf(docDefinition);
 	if (salida === 'base64') {
+		const blob = await blobDePdf(pdfMake, docDefinition);
 		return new Promise<string>((resolve, reject) => {
-			try {
-				pdf.getBase64((base64: string) => resolve(base64));
-			} catch (error) {
-				reject(error);
-			}
+			const lector = new FileReader();
+			lector.onload = () => resolve(String(lector.result).split(',')[1] || '');
+			lector.onerror = () => reject(lector.error);
+			lector.readAsDataURL(blob);
 		});
 	}
-	pdf.open();
+	pdfMake.createPdf(docDefinition).open();
 }
