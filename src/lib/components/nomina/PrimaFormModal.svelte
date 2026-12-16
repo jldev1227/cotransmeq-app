@@ -6,6 +6,7 @@
 	import { Save, User, FileText, Calendar } from 'lucide-svelte';
 	import ModalBase from '$lib/components/ui/ModalBase.svelte';
 	import { toast } from 'svelte-sonner';
+	import { diasPeriodoComercial, fechaSoloDia, periodoPrimaPredeterminado } from '$lib/utils/periodoPrima';
 
 	// Props
 	export let show = false;
@@ -27,6 +28,8 @@
 	let observaciones = '';
 
 	// Campos manuales del desprendible
+	let fecha_inicio_periodo = '';
+	let fecha_fin_periodo = '';
 	let tiempo_trabajado_dias: number | null = null;
 	let sueldo_basico: number | null = null;
 	let auxilio_transporte: number | null = null;
@@ -86,10 +89,13 @@
 			conductoresOptions.find((c) => c.value === prima!.conductor_id) || null;
 		mes = prima.mes;
 		anio = prima.anio;
+		const periodoDefault = periodoPrimaPredeterminado(prima.mes, prima.anio);
+		fecha_inicio_periodo = fechaSoloDia(prima.fecha_inicio_periodo) || periodoDefault.inicio;
+		fecha_fin_periodo = fechaSoloDia(prima.fecha_fin_periodo) || periodoDefault.fin;
 		primaValor = Number(prima.prima) || 0;
 		primaPendiente = prima.prima_pendiente ?? null;
 		observaciones = prima.observaciones || '';
-		tiempo_trabajado_dias = prima.tiempo_trabajado_dias ?? null;
+		tiempo_trabajado_dias = prima.tiempo_trabajado_dias ?? diasPeriodoComercial(fecha_inicio_periodo, fecha_fin_periodo);
 		sueldo_basico = prima.sueldo_basico ? Number(prima.sueldo_basico) : null;
 		auxilio_transporte = prima.auxilio_transporte ? Number(prima.auxilio_transporte) : null;
 		sueldo_variable = prima.sueldo_variable ? Number(prima.sueldo_variable) : null;
@@ -102,6 +108,8 @@
 		conductorSelected = null;
 		mes = null;
 		anio = new Date().getFullYear();
+		fecha_inicio_periodo = '';
+		fecha_fin_periodo = '';
 		primaValor = 0;
 		primaPendiente = null;
 		observaciones = '';
@@ -113,11 +121,35 @@
 		errors = {};
 	}
 
+	function establecerPeriodoPredeterminado() {
+		if (!mes || !anio) return;
+		const periodo = periodoPrimaPredeterminado(Number(mes), Number(anio));
+		fecha_inicio_periodo = periodo.inicio;
+		fecha_fin_periodo = periodo.fin;
+		tiempo_trabajado_dias = diasPeriodoComercial(fecha_inicio_periodo, fecha_fin_periodo);
+	}
+
+	function actualizarFechaPeriodo(campo: 'inicio' | 'fin', event: Event) {
+		const valor = (event.currentTarget as HTMLInputElement).value;
+		if (campo === 'inicio') fecha_inicio_periodo = valor;
+		else fecha_fin_periodo = valor;
+		tiempo_trabajado_dias = diasPeriodoComercial(fecha_inicio_periodo, fecha_fin_periodo);
+		const erroresSiguientes = { ...errors };
+		if (campo === 'inicio') delete erroresSiguientes.fecha_inicio_periodo;
+		if (campo === 'fin') delete erroresSiguientes.fecha_fin_periodo;
+		errors = erroresSiguientes;
+	}
+
 	function validar(): boolean {
 		const errs: Record<string, string> = {};
 		if (!conductorSelected) errs.conductor = 'Seleccione un conductor';
 		if (!mes) errs.mes = 'Seleccione un mes';
 		if (!anio || anio < 2000 || anio > 2100) errs.anio = 'Año inválido';
+		if (!fecha_inicio_periodo) errs.fecha_inicio_periodo = 'Indique el inicio del periodo';
+		if (!fecha_fin_periodo) errs.fecha_fin_periodo = 'Indique el fin del periodo';
+		if (fecha_inicio_periodo && fecha_fin_periodo && fecha_fin_periodo < fecha_inicio_periodo) {
+			errs.fecha_fin_periodo = 'La fecha final debe ser igual o posterior al inicio';
+		}
 		if (!primaValor || primaValor <= 0) errs.prima = 'El valor de la prima debe ser mayor a 0';
 		errors = errs;
 		return Object.keys(errs).length === 0;
@@ -134,6 +166,8 @@
 			anio: anio,
 			prima: primaValor,
 			prima_pendiente: primaPendiente,
+			fecha_inicio_periodo,
+			fecha_fin_periodo,
 			// El estado de pago sigue siendo un dato contable legado. Al editar
 			// conservamos su valor; la firma se presenta como un estado separado.
 			estado: prima?.estado ?? 'Pendiente',
@@ -219,7 +253,7 @@
 			<div class="pf-grid">
 				<div class="pf-campo">
 					<label for="mes" class="pf-label">Mes <span class="pf-req">*</span></label>
-					<select id="mes" class="pf-input" bind:value={mes}>
+					<select id="mes" class="pf-input" bind:value={mes} on:change={(event) => { mes = Number((event.currentTarget as HTMLSelectElement).value) || null; establecerPeriodoPredeterminado(); }}>
 						<option value={null}>— Seleccione —</option>
 						{#each MESES as m}
 							<option value={m.valor}>{m.nombre}</option>
@@ -231,7 +265,7 @@
 				</div>
 				<div class="pf-campo">
 					<label for="anio" class="pf-label">Año <span class="pf-req">*</span></label>
-					<input id="anio" class="pf-input" type="number" bind:value={anio} min="2000" max="2100" />
+					<input id="anio" class="pf-input" type="number" bind:value={anio} min="2000" max="2100" on:change={(event) => { anio = Number((event.currentTarget as HTMLInputElement).value); establecerPeriodoPredeterminado(); }} />
 					{#if errors.anio}
 						<p class="pf-error">{errors.anio}</p>
 					{/if}
@@ -293,6 +327,19 @@
 		<!-- Campos manuales del desprendible -->
 		<div class="pf-tarjeta">
 			<h4 class="pf-seccion">Datos del Desprendible de Prima</h4>
+			<p class="pf-ayuda">El periodo se define para cada conductor. Los días usan meses laborales de 30 días e incluyen el día inicial.</p>
+			<div class="pf-grid">
+				<div class="pf-campo">
+					<label for="fecha-inicio-periodo" class="pf-label">Fecha inicial del periodo <span class="pf-req">*</span></label>
+					<input id="fecha-inicio-periodo" class="pf-input" type="date" bind:value={fecha_inicio_periodo} on:input={(event) => actualizarFechaPeriodo('inicio', event)} />
+					{#if errors.fecha_inicio_periodo}<p class="pf-error">{errors.fecha_inicio_periodo}</p>{/if}
+				</div>
+				<div class="pf-campo">
+					<label for="fecha-fin-periodo" class="pf-label">Fecha final del periodo <span class="pf-req">*</span></label>
+					<input id="fecha-fin-periodo" class="pf-input" type="date" bind:value={fecha_fin_periodo} on:input={(event) => actualizarFechaPeriodo('fin', event)} />
+					{#if errors.fecha_fin_periodo}<p class="pf-error">{errors.fecha_fin_periodo}</p>{/if}
+				</div>
+			</div>
 			<div class="pf-grid">
 				<!-- Tiempo trabajado (días) -->
 				<div class="pf-campo">

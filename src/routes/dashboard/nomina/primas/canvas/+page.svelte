@@ -43,6 +43,7 @@
 	import PrimaFormModal from '$lib/components/nomina/PrimaFormModal.svelte';
 	import ModalUrlSync, { type EstadoModalURL } from '$lib/components/navigation/ModalUrlSync.svelte';
 	import { generarPdfPrima } from '$lib/utils/pdfPrima';
+	import { rangoPrimaLegible } from '$lib/utils/periodoPrima';
 import { socketUtils } from '$lib/socket';
 	import UniverToolbar from '$lib/components/univer/UniverToolbar.svelte';
 	import SelectorCanvasNomina from '$lib/components/univer/SelectorCanvasNomina.svelte';
@@ -877,7 +878,7 @@ import { socketUtils } from '$lib/socket';
 								/>
 							</th>
 							<th class="text-left">Conductor</th>
-							<th class="text-center">Periodo</th>
+							<th class="text-center">Periodo liquidado</th>
 							<th class="text-center">Días</th>
 							<th class="text-right">Prima</th>
 							<th class="text-right">Saldo pendiente</th>
@@ -913,7 +914,10 @@ import { socketUtils } from '$lib/socket';
 									</p>
 								</td>
 								<td class="px-3 py-2.5 text-center">
-									<p class="font-mono-meta text-[0.7rem] text-[var(--emerald-700)]">
+									<p class="text-xs font-semibold text-[var(--text-primary)]">
+										{rangoPrimaLegible(p)}
+									</p>
+									<p class="font-mono-meta text-[0.65rem] text-[var(--emerald-700)]">
 										{getPrimaMesLabel(p.mes)}
 										{p.anio}
 									</p>
