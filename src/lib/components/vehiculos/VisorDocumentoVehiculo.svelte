@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * Visor de un documento del vehículo: PDF en `iframe` o imagen, con la URL
+	 * Visor de un documento PDF del vehículo, con la URL
 	 * firmada de 15 minutos que entrega el backend (el bucket es privado).
 	 */
 	import { ExternalLink } from 'lucide-svelte';
@@ -32,7 +32,6 @@
 			.catch(() => (error = true));
 	});
 
-	const esImagen = $derived(doc?.mimetype.startsWith('image/') ?? false);
 	const fmt = (iso: string) =>
 		new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', year: 'numeric' }).format(
 			new Date(`${iso}T12:00:00`)
@@ -53,8 +52,6 @@
 			<p class="vd-error">No se pudo abrir el archivo. Cierra y vuelve a intentarlo.</p>
 		{:else if !url}
 			<CargaMascota texto="Abriendo documento…" />
-		{:else if esImagen}
-			<img src={url} alt={doc?.nombre} />
 		{:else}
 			{#key url}<iframe src={url} title={doc?.nombre}></iframe>{/key}
 		{/if}
@@ -82,12 +79,6 @@
 		flex: 1;
 		width: 100%;
 		border: 0;
-	}
-	.vd img {
-		max-width: 100%;
-		max-height: 100%;
-		margin: auto;
-		object-fit: contain;
 	}
 	.vd-error {
 		margin: auto;

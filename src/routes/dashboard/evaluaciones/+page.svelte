@@ -29,7 +29,7 @@
 	import { numero, opcion, texto, type DefinicionesFiltros } from '$lib/listing/filtros';
 
 	/**
-	 * Filtros en la URL: búsqueda, fecha de creación, orden y página.
+	 * Filtros en la URL: búsqueda, fecha de realización, orden y página.
 	 *
 	 * Todo se resuelve en servidor —el endpoint acepta `search`, `desde`,
 	 * `hasta`, `sortBy`, `sortOrder` y `page`—, así que la búsqueda va con retardo para no lanzar
@@ -54,7 +54,7 @@
 		mes: texto(),
 		desde: texto(),
 		hasta: texto(),
-		orden: opcion('created_at'),
+		orden: opcion('fecha_realizacion'),
 		dir: opcion('desc'),
 		pagina: numero(1)
 	};
@@ -65,8 +65,8 @@
 	/**
 	 * Columnas de la tabla.
 	 *
-	 * Solo `titulo` y `created_at` son ordenables: son los dos únicos campos
-	 * que acepta el backend en `sortBy` (ver su lista blanca). Las demás
+	 * Solo `titulo` y `fecha_realizacion` se ordenan desde esta tabla.
+	 * El backend los acepta en `sortBy` (ver su lista blanca). Las demás
 	 * —número de preguntas, puntos, tipos— se calculan a partir de las
 	 * preguntas y no existen como columna que Prisma pueda ordenar, así que
 	 * van `enableSorting: false` y su cabecera NO se pinta como pulsable.
@@ -78,7 +78,7 @@
 		{ id: 'tipos', header: 'Tipos de pregunta', enableSorting: false, size: 220 },
 		{ id: 'preguntas', header: 'Preguntas · Puntos', enableSorting: false, size: 150 },
 		{ id: 'firma', header: 'Firma', enableSorting: false, size: 110 },
-		{ id: 'created_at', accessorKey: 'created_at', header: 'Creada', size: 140 },
+		{ id: 'fecha_realizacion', accessorKey: 'fecha_realizacion', header: 'Realización', size: 140 },
 		{ id: 'acciones', header: '', enableSorting: false, size: 150 }
 	];
 
@@ -94,7 +94,7 @@
 		filtros = {
 			...filtros,
 			// Sin orden se vuelve al natural: lo más reciente arriba.
-			orden: primero?.id ?? 'created_at',
+			orden: primero?.id ?? 'fecha_realizacion',
 			dir: primero ? (primero.desc ? 'desc' : 'asc') : 'desc',
 			pagina: 1
 		};
@@ -192,7 +192,7 @@
 				limit: POR_PAGINA,
 				search: filtros.q || undefined,
 				...rango,
-				sortBy: filtros.orden as 'titulo' | 'created_at',
+				sortBy: filtros.orden as 'titulo' | 'fecha_realizacion',
 				sortOrder: filtros.dir as 'asc' | 'desc'
 			});
 			if (peticion !== ultimaPeticion) return;
@@ -268,8 +268,10 @@
 		return [...new Set(e.preguntas.map((p) => p.tipo))];
 	}
 
-	function formatDate(d: string) {
-		return new Date(d).toLocaleDateString('es-CO', {
+	function formatDate(d: string | null) {
+		if (!d) return 'Sin fecha';
+		return new Date(`${d.slice(0, 10)}T12:00:00.000Z`).toLocaleDateString('es-CO', {
+			timeZone: 'UTC',
 			year: 'numeric',
 			month: 'short',
 			day: 'numeric'
@@ -424,8 +426,8 @@
 							{:else}
 								<EstadoPunto etiqueta="No aplica" color="#64748b" apagado />
 							{/if}
-						{:else if columnaId === 'created_at'}
-							<span class="dir-celda dir-celda--fecha">{formatDate(fila.created_at)}</span>
+						{:else if columnaId === 'fecha_realizacion'}
+							<span class="dir-celda dir-celda--fecha">{formatDate(fila.fecha_realizacion)}</span>
 						{:else if columnaId === 'acciones'}
 							<AccionesFila
 								acciones={[

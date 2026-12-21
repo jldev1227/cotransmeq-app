@@ -68,15 +68,8 @@ export const ROUTE_PERMISSIONS: Record<string, RoutePermission> = {
 		description: 'Mi perfil'
 	},
 	flota: {
-		full: [
-			'administracion',
-			'operaciones',
-			'contabilidad',
-			'facturacion',
-			'talento_humano',
-			'hseq',
-			'mantenimiento'
-		],
+		full: ['administracion', 'operaciones', 'hseq'],
+		read: ['contabilidad', 'facturacion', 'talento_humano', 'mantenimiento'],
 		description: 'Gestión de flota vehicular'
 	},
 	conductores: {

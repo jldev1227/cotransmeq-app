@@ -40,6 +40,7 @@
 	const nivelMantenimiento = $derived(
 		$authStore.user ? authStore.getAccessLevel('mantenimiento') : null
 	);
+	const puedeEditarFlota = $derived(!!$authStore.user && authStore.getAccessLevel('flota') === 'full');
 
 	let v = $state<any>(null);
 	let cargando = $state(false);
@@ -122,7 +123,7 @@
 					<div class="md-completo">
 						<DocumentosVehiculo
 							vehiculoId={v.id}
-							puedeEditar={!!oneditar}
+							puedeEditar={puedeEditarFlota}
 							onver={(doc, titulo) => (visor = { doc, titulo })}
 						/>
 					</div>

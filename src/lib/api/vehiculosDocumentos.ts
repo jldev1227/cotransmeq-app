@@ -61,6 +61,9 @@ export const vehiculosDocumentosAPI = {
 			categoria: string;
 			archivo?: File | null;
 			fecha_vencimiento?: string | null;
+			fecha_expedicion?: string | null;
+			numero?: string | null;
+			emisor?: string | null;
 			no_aplica?: boolean;
 		}
 	) => {
@@ -68,6 +71,9 @@ export const vehiculosDocumentosAPI = {
 		const fd = new FormData();
 		fd.append('categoria', datos.categoria);
 		if (datos.fecha_vencimiento) fd.append('fecha_vencimiento', datos.fecha_vencimiento);
+		if (datos.fecha_expedicion) fd.append('fecha_expedicion', datos.fecha_expedicion);
+		if (datos.numero) fd.append('numero', datos.numero);
+		if (datos.emisor) fd.append('emisor', datos.emisor);
 		if (datos.no_aplica) fd.append('no_aplica', 'true');
 		if (datos.archivo) fd.append('archivo', datos.archivo);
 		return (await apiClient.post(`/api/vehiculos/${vehiculoId}/documentos`, fd)).data
@@ -77,7 +83,12 @@ export const vehiculosDocumentosAPI = {
 	actualizar: async (
 		vehiculoId: string,
 		docId: string,
-		datos: { fecha_vencimiento?: string | null }
+		datos: {
+			fecha_vencimiento?: string | null;
+			fecha_expedicion?: string | null;
+			numero?: string | null;
+			emisor?: string | null;
+		}
 	) =>
 		(await apiClient.patch(`/api/vehiculos/${vehiculoId}/documentos/${docId}`, datos)).data
 			.data as DocumentoVehiculo,

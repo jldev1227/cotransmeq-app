@@ -43,6 +43,7 @@
 		titulo: string;
 		descripcion: string | null;
 		requiere_firma: boolean;
+		fecha_realizacion: string | null;
 		created_at: string;
 		updated_at: string;
 		preguntas: Pregunta[];
@@ -444,6 +445,12 @@
 		});
 	}
 
+	function formatDateOnly(dateString: string) {
+		return new Date(`${dateString.slice(0, 10)}T12:00:00.000Z`).toLocaleDateString('es-CO', {
+			year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC'
+		});
+	}
+
 	function generarEnlacePublico() {
 		const publicUrl = `${window.location.origin}/evaluaciones/${evaluacionId}`;
 		navigator.clipboard.writeText(publicUrl);
@@ -614,6 +621,9 @@
 				{/if}
 				{#if evaluacion}
 					<div class="ev-hero-chips">
+						{#if evaluacion.fecha_realizacion}
+							<span class="ev-chip">Realización: {formatDateOnly(evaluacion.fecha_realizacion)}</span>
+						{/if}
 						<span class="ev-chip"><strong>{evaluacion.preguntas.length}</strong> preguntas</span>
 						<span class="ev-chip"><strong>{puntajeMaximo}</strong> puntos</span>
 						<span class="ev-chip"><strong>{resultados.length}</strong> respuestas</span>

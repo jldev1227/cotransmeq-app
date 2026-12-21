@@ -45,6 +45,7 @@
 	let evaluacionId = '';
 	let titulo = '';
 	let descripcion = '';
+	let fecha_realizacion = '';
 	let requiere_firma = false;
 	let preguntas: Pregunta[] = [];
 	let isSubmitting = false;
@@ -77,6 +78,7 @@
 				const evaluacion = data.data;
 				titulo = evaluacion.titulo;
 				descripcion = evaluacion.descripcion || '';
+				fecha_realizacion = evaluacion.fecha_realizacion?.slice(0, 10) || evaluacion.created_at?.slice(0, 10) || '';
 				requiere_firma = evaluacion.requiere_firma;
 				preguntas = evaluacion.preguntas.map((p: any) => ({
 					id: p.id,
@@ -262,6 +264,10 @@
 			toast.error('El título es requerido');
 			return;
 		}
+		if (!fecha_realizacion) {
+			toast.error('Indica la fecha de realización');
+			return;
+		}
 		if (preguntas.length === 0) {
 			toast.error('Debe agregar al menos una pregunta');
 			return;
@@ -277,6 +283,7 @@
 				body: JSON.stringify({
 					titulo,
 					descripcion: descripcion.trim() || null,
+					fecha_realizacion,
 					requiere_firma,
 					preguntas
 				})
@@ -377,6 +384,11 @@
 						rows="3"
 						placeholder="Breve descripción de la evaluación (opcional)"
 					></textarea>
+				</div>
+
+				<div class="ev-campo">
+					<label for="fecha_realizacion">Fecha de realización</label>
+					<input id="fecha_realizacion" type="date" bind:value={fecha_realizacion} required />
 				</div>
 
 				<label class="ev-toggle" for="firma">

@@ -13,7 +13,6 @@
 	 * piden completarla aquí mismo.
 	 */
 	import {
-		ChevronDown,
 		CircleCheck,
 		CircleAlert,
 		CircleX,
@@ -22,6 +21,7 @@
 		Clock,
 		Eye,
 		History,
+		Pencil,
 		Plus,
 		Trash2,
 		Upload
@@ -62,9 +62,18 @@
 	let noAplica = $state(false);
 	let guardando = $state(false);
 
-	// Completar fecha de un documento sin fecha.
-	let fechaEditando = $state<string | null>(null);
-	let fechaNueva = $state('');
+	// Edición de metadatos del documento vigente.
+	let editandoId = $state<string | null>(null);
+	let fechaVenceEditada = $state('');
+	let fechaExpedicionEditada = $state('');
+	let numeroEditado = $state('');
+	let emisorEditado = $state('');
+	let guardandoEdicion = $state(false);
+
+	// Metadatos para una carga o reemplazo.
+	let fechaExpedicion = $state('');
+	let numero = $state('');
+	let emisor = $state('');
 
 	async function cargar() {
 		cargando = !datos;
@@ -148,13 +157,28 @@
 
 	function abrirSubida(c: CategoriaDocumentos) {
 		subiendo = subiendo === c.clave ? null : c.clave;
+		editandoId = null;
 		archivo = null;
 		noAplica = false;
 		fechaVence = sugerirVencimiento(c);
+		fechaExpedicion = c.actual?.fecha_expedicion ?? '';
+		numero = c.actual?.numero ?? '';
+		emisor = c.actual?.emisor ?? '';
+	}
+
+	function abrirEdicion(doc: DocumentoVehiculo) {
+		editandoId = doc.id;
+		subiendo = null;
+		fechaVenceEditada = doc.fecha_vencimiento ?? '';
+		fechaExpedicionEditada = doc.fecha_expedicion ?? '';
+		numeroEditado = doc.numero ?? '';
+		emisorEditado = doc.emisor ?? '';
 	}
 
 	async function guardar(c: CategoriaDocumentos) {
 		if (!noAplica && !archivo) return toast.error('Elige el archivo');
+		if (archivo && (archivo.type !== 'application/pdf' || !archivo.name.toLowerCase().endsWith('.pdf')))
+			return toast.error('Solo se admiten archivos PDF');
 		if (c.vence && !noAplica && !fechaVence) return toast.error('Indica la fecha de vencimiento');
 		guardando = true;
 		try {
@@ -162,6 +186,9 @@
 				categoria: c.clave,
 				archivo,
 				fecha_vencimiento: c.vence && !noAplica ? fechaVence : null,
+				fecha_expedicion: fechaExpedicion || null,
+				numero: numero.trim() || null,
+				emisor: emisor.trim() || null,
 				no_aplica: noAplica
 			});
 			toast.success(`${c.etiqueta} actualizado`);
@@ -175,16 +202,22 @@
 		}
 	}
 
-	async function guardarFecha(doc: DocumentoVehiculo) {
-		if (!fechaNueva) return;
+	async function guardarEdicion(c: CategoriaDocumentos, doc: DocumentoVehiculo) {
+		guardandoEdicion = true;
 		try {
 			await vehiculosDocumentosAPI.actualizar(vehiculoId, doc.id, {
-				fecha_vencimiento: fechaNueva
+				fecha_vencimiento: fechaVenceEditada || null,
+				fecha_expedicion: fechaExpedicionEditada || null,
+				numero: numeroEditado.trim() || null,
+				emisor: emisorEditado.trim() || null
 			});
-			fechaEditando = null;
+			editandoId = null;
+			toast.success(`${c.etiqueta} actualizado`);
 			await cargar();
 		} catch (e: any) {
-			toast.error(e?.response?.data?.message ?? 'No se pudo guardar la fecha');
+			toast.error(e?.response?.data?.message ?? 'No se pudieron guardar los datos');
+		} finally {
+			guardandoEdicion = false;
 		}
 	}
 
@@ -218,10 +251,19 @@
 			<div class="dv-texto">
 				<strong>{c.etiqueta}</strong>
 				<span class="dv-detalle">{detalle(c)}</span>
+				{#if c.actual && (c.actual.numero || c.actual.emisor || c.actual.fecha_expedicion)}
+					<span class="dv-metadatos">
+						{[
+							c.actual.numero ? `N.º ${c.actual.numero}` : '',
+							c.actual.emisor ? c.actual.emisor : '',
+							c.actual.fecha_expedicion ? `Expedido ${fmtFecha(c.actual.fecha_expedicion)}` : ''
+						].filter(Boolean).join(' · ')}
+					</span>
+				{/if}
 			</div>
 			<span class="dv-estado">{e.etiqueta}</span>
 			<div class="dv-acciones">
-				{#if c.actual?.tiene_archivo}
+				{#if c.actual?.tiene_archivo && c.actual.mimetype === 'application/pdf'}
 					<button
 						type="button"
 						class="dv-btn"
@@ -242,48 +284,71 @@
 						<History size={16} /><small>{c.historial.length}</small>
 					</button>
 				{/if}
+				{#if puedeEditar && c.actual}
+					<button
+						type="button"
+						class="dv-btn dv-btn--editar"
+						title="Editar datos del documento"
+						onclick={() => abrirEdicion(c.actual!)}
+					>
+						<Pencil size={15} /><span>Editar</span>
+					</button>
+				{/if}
 				{#if puedeEditar}
 					<button
 						type="button"
 						class="dv-btn dv-btn--subir"
 						class:dv-btn--activo={subiendo === c.clave}
-						title={c.actual ? 'Subir versión nueva' : 'Subir documento'}
+						title={c.actual ? 'Reemplazar documento' : 'Cargar documento'}
 						onclick={() => abrirSubida(c)}
 					>
-						<Upload size={16} />
+						<Upload size={15} /><span>{c.actual ? 'Reemplazar' : 'Cargar'}</span>
 					</button>
+					{#if c.actual}
+						<button
+							type="button"
+							class="dv-btn dv-btn--peligro"
+							title="Eliminar documento vigente"
+							aria-label={`Eliminar ${c.etiqueta}`}
+							onclick={() => eliminar(c, c.actual!)}
+						>
+							<Trash2 size={15} />
+						</button>
+					{/if}
 				{/if}
 			</div>
 		</div>
 
-		{#if c.estado === 'sin_fecha' && puedeEditar && c.actual}
+		{#if editandoId === c.actual?.id && c.actual}
 			{@const doc = c.actual}
-			{#if fechaEditando === doc.id}
-				<div class="dv-form dv-form--linea">
-					<label>
-						<span>Vence el</span>
-						<input type="date" bind:value={fechaNueva} />
+			<div class="dv-form dv-form--edicion">
+				{#if c.vence}
+					<label class="dv-campo">
+						<span>Fecha de vencimiento</span>
+						<input type="date" bind:value={fechaVenceEditada} />
 					</label>
-					<button
-						type="button"
-						class="btn-primary"
-						onclick={() => guardarFecha(doc)}
-						disabled={!fechaNueva}>Guardar</button
-					>
-					<button type="button" class="btn-secondary" onclick={() => (fechaEditando = null)}
+				{/if}
+				<label class="dv-campo">
+					<span>Fecha de expedición</span>
+					<input type="date" bind:value={fechaExpedicionEditada} />
+				</label>
+				<label class="dv-campo">
+					<span>Número del documento</span>
+					<input type="text" maxlength="120" bind:value={numeroEditado} />
+				</label>
+				<label class="dv-campo">
+					<span>Emisor</span>
+					<input type="text" maxlength="160" bind:value={emisorEditado} />
+				</label>
+				<div class="dv-form-pie">
+					<button type="button" class="btn-secondary" onclick={() => (editandoId = null)} disabled={guardandoEdicion}
 						>Cancelar</button
 					>
+					<button type="button" class="btn-primary" onclick={() => guardarEdicion(c, doc)} disabled={guardandoEdicion}
+						>{guardandoEdicion ? 'Guardando…' : 'Guardar cambios'}</button
+					>
 				</div>
-			{:else}
-				<button
-					type="button"
-					class="dv-completar"
-					onclick={() => {
-						fechaEditando = doc.id;
-						fechaNueva = '';
-					}}>Completar la fecha de vencimiento</button
-				>
-			{/if}
+			</div>
 		{/if}
 
 		{#if subiendo === c.clave}
@@ -291,13 +356,13 @@
 				<label class="dv-archivo" class:dv-archivo--lleno={!!archivo}>
 					<input
 						type="file"
-						accept="application/pdf,image/png,image/jpeg,image/webp"
+						accept="application/pdf,.pdf"
 						disabled={noAplica}
 						onchange={(ev) => (archivo = (ev.currentTarget as HTMLInputElement).files?.[0] ?? null)}
 					/>
 					<Upload size={16} />
 					<span
-						>{archivo ? `${archivo.name} · ${tamano(archivo.size)}` : 'Elegir PDF o imagen'}</span
+						>{archivo ? `${archivo.name} · ${tamano(archivo.size)}` : 'Elegir PDF'}</span
 					>
 				</label>
 				{#if c.vence}
@@ -306,6 +371,18 @@
 						<input type="date" bind:value={fechaVence} disabled={noAplica} />
 					</label>
 				{/if}
+				<label class="dv-campo">
+					<span>Fecha de expedición</span>
+					<input type="date" bind:value={fechaExpedicion} disabled={guardando} />
+				</label>
+				<label class="dv-campo">
+					<span>Número del documento</span>
+					<input type="text" maxlength="120" bind:value={numero} disabled={guardando} placeholder="Opcional" />
+				</label>
+				<label class="dv-campo">
+					<span>Emisor</span>
+					<input type="text" maxlength="160" bind:value={emisor} disabled={guardando} placeholder="Opcional" />
+				</label>
 				{#if c.puedeNoAplicar}
 					<label class="dv-check">
 						<input type="checkbox" bind:checked={noAplica} />
@@ -338,7 +415,7 @@
 									: 'Sin fecha'}
 						</span>
 						<span class="dv-hist-nombre" title={h.nombre}>{h.nombre}</span>
-						{#if h.tiene_archivo}
+						{#if h.tiene_archivo && h.mimetype === 'application/pdf'}
 							<button type="button" class="dv-btn" title="Ver" onclick={() => onver(h, c.etiqueta)}>
 								<Eye size={15} />
 							</button>
@@ -497,6 +574,10 @@
 		font-size: 0.76rem;
 		color: var(--text-muted);
 	}
+	.dv-metadatos {
+		font-size: 0.7rem;
+		color: var(--text-muted);
+	}
 	.dv-fila--mal .dv-detalle {
 		color: #b91c1c;
 	}
@@ -544,24 +625,22 @@
 	.dv-btn--subir:hover {
 		color: var(--accion);
 	}
+	.dv-btn--editar:hover {
+		color: var(--accion);
+	}
+	.dv-btn span {
+		font-size: 0.72rem;
+		font-weight: 700;
+	}
+	.dv-btn--editar,
+	.dv-btn--subir {
+		min-width: max-content;
+		padding: 0 8px;
+	}
 	.dv-btn--peligro:hover {
 		background: #fef2f2;
 		color: #b91c1c;
 	}
-	.dv-completar {
-		margin: -4px 12px 10px 40px;
-		padding: 0;
-		border: 0;
-		background: none;
-		font: inherit;
-		font-size: 0.78rem;
-		font-weight: 700;
-		color: var(--accion);
-		cursor: pointer;
-		text-decoration: underline;
-		text-underline-offset: 3px;
-	}
-
 	/* ── Formularios en línea ── */
 	.dv-form {
 		display: flex;
@@ -573,9 +652,6 @@
 		border-radius: 12px;
 		background: var(--bg-base);
 	}
-	.dv-form--linea {
-		align-items: center;
-	}
 	.dv-form label > span,
 	.dv-campo span {
 		display: block;
@@ -585,6 +661,21 @@
 		color: var(--text-secondary);
 	}
 	.dv-form input[type='date'] {
+		padding: 0.45rem 0.6rem;
+		border: 1.5px solid var(--border-default);
+		border-radius: 10px;
+		background: var(--bg-surface);
+		font: inherit;
+		font-size: 0.84rem;
+		color: var(--text-primary);
+	}
+	.dv-campo {
+		flex: 1 1 10rem;
+		min-width: 9rem;
+	}
+	.dv-form input[type='text'] {
+		width: 100%;
+		box-sizing: border-box;
 		padding: 0.45rem 0.6rem;
 		border: 1.5px solid var(--border-default);
 		border-radius: 10px;

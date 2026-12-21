@@ -37,6 +37,7 @@ export interface Evaluacion {
 	titulo: string;
 	descripcion: string | null;
 	requiere_firma: boolean;
+	fecha_realizacion: string | null;
 	created_at: string;
 	updated_at: string;
 	preguntas: Pregunta[];
@@ -73,14 +74,14 @@ export interface GetEvaluacionesParams {
 	search?: string;
 	desde?: string;
 	hasta?: string;
-	sortBy?: 'titulo' | 'created_at';
+	sortBy?: 'titulo' | 'fecha_realizacion' | 'created_at';
 	sortOrder?: 'asc' | 'desc';
 }
 
 export async function getEvaluaciones(
 	params: GetEvaluacionesParams = {}
 ): Promise<EvaluacionesResponse> {
-	const { page = 1, limit = 10, search, desde, hasta, sortBy = 'created_at', sortOrder = 'desc' } = params;
+	const { page = 1, limit = 10, search, desde, hasta, sortBy = 'fecha_realizacion', sortOrder = 'desc' } = params;
 
 	const response = await api.get('/api/evaluaciones', {
 		params: { page, limit, search, desde, hasta, sortBy, sortOrder }
@@ -99,6 +100,7 @@ export async function getEvaluacionById(
 export async function createEvaluacion(data: {
 	titulo: string;
 	descripcion?: string | null;
+	fecha_realizacion: string;
 	requiere_firma?: boolean;
 	preguntas: any[];
 }): Promise<{ success: boolean; data: Evaluacion }> {
@@ -111,6 +113,7 @@ export async function updateEvaluacion(
 	data: {
 		titulo: string;
 		descripcion?: string | null;
+		fecha_realizacion: string;
 		requiere_firma?: boolean;
 		preguntas: any[];
 	}

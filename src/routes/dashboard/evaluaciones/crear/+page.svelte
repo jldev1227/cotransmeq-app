@@ -43,6 +43,7 @@
 
 	let titulo = '';
 	let descripcion = '';
+	let fecha_realizacion = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date());
 	let requiere_firma = false;
 	let audiencia: Audiencia = { modo: 'TODOS' };
 	let preguntas: Pregunta[] = [];
@@ -68,6 +69,7 @@
 					const data = JSON.parse(cached);
 					titulo = data.titulo || '';
 					descripcion = data.descripcion || '';
+					fecha_realizacion = data.fecha_realizacion || fecha_realizacion;
 					requiere_firma = data.requiere_firma || false;
 					preguntas = data.preguntas || [];
 					showRestoreMessage = true;
@@ -81,7 +83,7 @@
 
 	// Guardar en caché cada vez que cambian los datos
 	$: if (browser) {
-		const data = { titulo, descripcion, requiere_firma, preguntas };
+		const data = { titulo, descripcion, fecha_realizacion, requiere_firma, preguntas };
 		localStorage.setItem(CACHE_KEY, JSON.stringify(data));
 	}
 
@@ -235,6 +237,10 @@
 			toast.error('El título es requerido');
 			return;
 		}
+		if (!fecha_realizacion) {
+			toast.error('Indica la fecha de realización');
+			return;
+		}
 		if (preguntas.length === 0) {
 			toast.error('Debe agregar al menos una pregunta');
 			return;
@@ -250,6 +256,7 @@
 				body: JSON.stringify({
 					titulo,
 					descripcion: descripcion.trim() || null,
+					fecha_realizacion,
 					requiere_firma,
 					audiencia,
 					preguntas
@@ -355,6 +362,11 @@
 					rows="3"
 					placeholder="Breve descripción de la evaluación (opcional)"
 				></textarea>
+			</div>
+
+			<div class="ev-campo">
+				<label for="fecha_realizacion">Fecha de realización</label>
+				<input id="fecha_realizacion" type="date" bind:value={fecha_realizacion} required />
 			</div>
 
 			<label class="ev-toggle" for="firma">
