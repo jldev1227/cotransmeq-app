@@ -168,11 +168,14 @@
 			await onAgregado(r.agregados ?? ids.length);
 			onClose();
 		} catch (e: any) {
-			error = e?.response?.data?.error || e?.message || 'Error al agregar los items';
+			const motivo = e?.response?.data?.error || e?.message || 'Error al agregar los items';
 			// Se recarga la lista: el rechazo más probable es que alguien haya
 			// metido ese item en otro cierre mientras este modal estaba
 			// abierto, y entonces ya no debe seguir ofreciéndose.
 			await cargar();
+			// cargar() limpia su propio error. Conserva el motivo del POST para
+			// que el usuario sepa por qué no ingresaron los items.
+			error = motivo;
 		} finally {
 			trabajando = false;
 		}
