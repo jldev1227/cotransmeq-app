@@ -20,17 +20,13 @@
 		Tooltip,
 		Legend
 	} from 'chart.js';
-	import { Table2, BarChart3, FileDown } from 'lucide-svelte';
-	import { descargarConsolidadoFondo } from '$lib/utils/pdfConsolidadoFondo';
-	import { filtrarConsolidadoDesdeRecarga } from '$lib/utils/filtrarConsolidadoFondo';
-	import ModalConsolidadoFondo from './ModalConsolidadoFondo.svelte';
+	import { Table2, BarChart3 } from 'lucide-svelte';
+	import { goto } from '$app/navigation';
 	import {
 		CATEGORIA_LABELS,
 		moneda,
 		viaticosEmpresaAPI,
-		viaticosFondoAPI,
 		type Agrupacion,
-		type ConsolidadoFondo,
 		type ResumenViaticos
 	} from '$lib/api/viaticos';
 
@@ -53,73 +49,9 @@
 
 	/// Consolidado del saldo del área en el periodo que está filtrado: cada
 	/// movimiento con el saldo que había en ese momento y con cuánto se cerró.
-	let descargando = $state(false);
-	let modalConsolidado = $state(false);
-	let cargandoConsolidado = $state(false);
-	let consolidado = $state<ConsolidadoFondo | null>(null);
-	let rangoConsolidado = $state<{ desde: string; hasta: string } | null>(null);
-	const MESES_LARGO = [
-		'enero',
-		'febrero',
-		'marzo',
-		'abril',
-		'mayo',
-		'junio',
-		'julio',
-		'agosto',
-		'septiembre',
-		'octubre',
-		'noviembre',
-		'diciembre'
-	];
-	function etiquetaRangoPdf(r: { desde: string; hasta: string }): string {
-		if (modo === 'semanas') return 'Últimas 12 semanas';
-		if (modo === 'meses') return 'Últimos 12 meses';
-		const [a, m] = r.desde.split('-').map(Number);
-		const [a2, m2, d2] = r.hasta.split('-').map(Number);
-		return r.desde.slice(0, 7) === r.hasta.slice(0, 7) &&
-			r.desde.endsWith('-01') &&
-			new Date(a2, m2, 0).getDate() === d2
-			? `${MESES_LARGO[m - 1][0].toUpperCase()}${MESES_LARGO[m - 1].slice(1)} de ${a}`
-			: 'Periodo personalizado';
-	}
 	async function abrirConsolidado() {
-		if (modalConsolidado) return;
-		const r = rango;
-		rangoConsolidado = { desde: r.desde, hasta: r.hasta };
-		consolidado = null;
-		modalConsolidado = true;
-		cargandoConsolidado = true;
-		try {
-			consolidado = await viaticosFondoAPI.consolidado({ desde: r.desde, hasta: r.hasta });
-		} catch (error) {
-			modalConsolidado = false;
-			toast.error(error instanceof Error ? error.message : 'No se pudo cargar el consolidado');
-		} finally {
-			cargandoConsolidado = false;
-		}
-	}
-	async function descargarConsolidado(recargaId: string | null) {
-		if (descargando || !consolidado || !rangoConsolidado) return;
-		descargando = true;
-		try {
-			const c = recargaId ? filtrarConsolidadoDesdeRecarga(consolidado, recargaId) : consolidado;
-			const nombre = await descargarConsolidadoFondo(c, {
-				empresa,
-				logo,
-				generadoPor,
-				filtradoPorFecha: Boolean(recargaId),
-				etiquetaPeriodo: recargaId
-					? 'Desde el saldo recibido seleccionado'
-					: etiquetaRangoPdf(rangoConsolidado)
-			});
-			toast.success(`Consolidado descargado: ${nombre}`);
-			modalConsolidado = false;
-		} catch (error) {
-			toast.error(error instanceof Error ? error.message : 'No se pudo generar el consolidado');
-		} finally {
-			descargando = false;
-		}
+		const params = new URLSearchParams({ desde: rango.desde, hasta: rango.hasta, empresa, logo });
+		await goto(`/dashboard/viaticos/consolidado/canvas?${params.toString()}`);
 	}
 
 	const SERIES = {
@@ -343,11 +275,10 @@
 			type="button"
 			class="rv-vista rv-pdf"
 			onclick={abrirConsolidado}
-			disabled={cargandoConsolidado || descargando}
-			title="PDF con cada movimiento del saldo del área en este periodo, el saldo en ese momento y con cuánto se cerró cada corte"
+			title="Abrir el consolidado del periodo en el Canvas tipo Excel"
 		>
-			<FileDown size={15} />
-			Consolidado del saldo (PDF)
+			<Table2 size={15} />
+			Canvas del consolidado
 		</button>
 	</div>
 
@@ -510,15 +441,6 @@
 		</div>
 	{/if}
 </section>
-
-<ModalConsolidadoFondo
-	open={modalConsolidado}
-	{consolidado}
-	cargando={cargandoConsolidado}
-	generando={descargando}
-	oncerrar={() => (modalConsolidado = false)}
-	onexportar={descargarConsolidado}
-/>
 
 <style>
 	.rv {
