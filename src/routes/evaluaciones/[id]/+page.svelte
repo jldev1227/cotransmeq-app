@@ -134,28 +134,7 @@
 		deviceFingerprint = await getDeviceFingerprint();
 
 		await loadEvaluacion();
-		await verificarSiYaRespondio();
 	});
-
-	async function verificarSiYaRespondio() {
-		if (!deviceFingerprint || !evaluacionId) return;
-
-		try {
-			const response = await fetch(
-				`${import.meta.env.VITE_API_URL}/api/evaluaciones/${evaluacionId}/verificar?device_fingerprint=${encodeURIComponent(deviceFingerprint)}`
-			);
-
-			if (response.ok) {
-				const data = await response.json();
-				if (data.success && data.data) {
-					yaRespondio = true;
-					miResultado = data.data;
-				}
-			}
-		} catch (error) {
-			console.error('Error al verificar si ya respondió:', error);
-		}
-	}
 
 	function mostrarToast(mensaje: string, tipo: 'error' | 'success' | 'info' = 'info') {
 		toastMessage = mensaje;
@@ -515,15 +494,6 @@
 
 			const data = await response.json();
 
-			// Manejar error 409 (dispositivo ya respondió)
-			if (response.status === 409) {
-				mostrarToast(
-					data.message || 'Este dispositivo ya ha enviado una respuesta para esta evaluación',
-					'error'
-				);
-				return;
-			}
-
 			if (data.success) {
 				resultado = data.data;
 				yaRespondio = true;
@@ -641,12 +611,10 @@
 					<div class="pe-hero-fila">
 						<div class="ev-hero-texto">
 							<h1 class="ev-hero-titulo">
-								{resultado ? 'Evaluación enviada' : 'Ya respondiste esta evaluación'}
+								Evaluación enviada
 							</h1>
 							<p class="ev-hero-desc">
-								{resultado
-									? 'Tus respuestas quedaron registradas. Este es tu resultado.'
-									: 'Este dispositivo ya envió una respuesta. Este es el resultado que quedó registrado.'}
+								Tus respuestas quedaron registradas. Este es tu resultado.
 							</p>
 							{#if evaluacion}
 								<p class="pe-hero-sub">{evaluacion.titulo}</p>
@@ -712,6 +680,9 @@
 							Las respuestas correctas no se muestran aquí. Si tienes dudas sobre tu resultado,
 							consúltalo con quien dirigió la capacitación.
 						</p>
+						<button type="button" class="btn-primary" on:click={() => window.location.reload()}>
+							Diligenciar otra respuesta
+						</button>
 					</section>
 				</div>
 			</div>
