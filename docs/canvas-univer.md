@@ -405,3 +405,14 @@ y en el modal de conceptos. Se puede editar la cantidad o el valor unitario
 directamente en la hoja, incluso un valor negativo de deducción, o descartar
 la fila en el modal. Una sincronización posterior conserva las filas dinámicas
 ya editadas y respeta los descartes de ese cierre.
+
+
+### Guardado del canvas de nómina
+
+Las ediciones se agrupan por campo durante 300 ms. La cola envía una sola
+escritura por liquidación a la vez y usa la versión del último acuse para
+la siguiente. Distintas liquidaciones pueden guardar en paralelo. El indicador
+de la barra muestra las escrituras pendientes y permite reintentar las fallidas.
+Ante un conflicto real, los cambios locales se conservan y reintentar pide
+confirmación antes de aplicarlos sobre la versión del servidor. La cola vive
+en memoria; se avisa al intentar salir mientras haya cambios pendientes.

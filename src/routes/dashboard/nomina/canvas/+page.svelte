@@ -2,7 +2,7 @@
 	import { confirmar, confirmarEliminacion, pedirTexto } from '$lib/stores/confirm';
 	import { listadoNomina } from '$lib/stores/volverListado';
 	import { onMount, onDestroy, tick, untrack } from 'svelte';
-	import { goto } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { toast } from 'svelte-sonner';
 
@@ -42,6 +42,7 @@
 		aplicarCeldaRemota
 	} from '$lib/editor/univer/apply-remote-patch';
 	import { createSheetSession, type SheetSession } from '$lib/editor/canvas/sheet-session.svelte';
+	import { crearColaNomina } from '$lib/editor/canvas/cola-nomina';
 
 	import {
 		documentoNomina,
@@ -237,6 +238,37 @@
 	 */
 	let pendientes = $state(0);
 	let fallidas = $state(0);
+	let conflictosCola = $state(0);
+	const cola = crearColaNomina({
+		version: (id) => datos?.hojas.find((h) => h.liquidacionId === id)?.version,
+		enviar: (patch) => session?.enviarPatch(patch),
+		estado: (p, f, c) => {
+			pendientes = p;
+			fallidas = f;
+			conflictosCola = c;
+		}
+	});
+
+	async function reintentarCola() {
+		if (conflictosCola && !(await confirmar({
+			title: 'Hay cambios en conflicto',
+			message: 'Otra sesión modificó una liquidación. Reintentar aplicará tus cambios pendientes sobre la versión actual del servidor. Revisa los valores antes de continuar.',
+			tone: 'warning',
+			confirmText: 'Aplicar mis cambios'
+		}))) return;
+		cola.reintentar();
+	}
+
+	beforeNavigate((nav) => {
+		if (!pendientes) return;
+		if (nav.type === 'leave') {
+			nav.cancel();
+			return;
+		}
+		nav.cancel();
+		toast.warning('Espera a que se guarden los cambios pendientes.');
+	});
+
 	/// Hora del último acuse. Propia y no la del store de `realtimeCollab`,
 	/// que es de módulo y traería la del canvas por el que se pasó antes.
 	let ultimoGuardado = $state<string | null>(null);
@@ -396,8 +428,6 @@
 	 */
 
 	const REBOTE_RECALCULO_MS = 800;
-	/// Tope de esperas por patches en vuelo (~8 s). Ver `pedirRecalculo`.
-	const MAX_ESPERAS_RECALCULO = 10;
 	let recalculoPendiente = $state(false);
 	let temporizadorRecalculo: ReturnType<typeof setTimeout> | null = null;
 	let esperasRecalculo = 0;
@@ -412,13 +442,13 @@
 			 * traería del servidor un estado ANTERIOR al que el usuario ya ve
 			 * escrito en la celda, y la hoja daría un salto atrás.
 			 *
-			 * Pero con tope. `pendientes` lo bajan el acuse, el conflicto y el
+			 * Una edición fallida también sigue pendiente hasta que se resuelva.
 			 * fallo, así que en condiciones normales drena solo; si por lo que
 			 * sea se quedara clavado en uno, sin este límite el temporizador se
 			 * reprogramaría cada 800 ms para siempre y la hoja NUNCA se
 			 * refrescaría — el mismo síntoma que esto viene a arreglar.
 			 */
-			if (pendientes > 0 && esperasRecalculo < MAX_ESPERAS_RECALCULO) {
+			if (pendientes > 0) {
 				esperasRecalculo++;
 				pedirRecalculo();
 				return;
@@ -723,14 +753,12 @@
 		}
 		const field = `adicional|${nombre}`;
 		adicionalesEnVuelo.add(field);
-		pendientes++;
-		session.enviarPatch({
+		cola.agregar({
 			mes,
 			entity_type: 'liquidacion',
 			entity_id: hoja.liquidacionId,
 			field,
-			value: valor,
-			base_version: hoja.version
+			value: valor
 		});
 	}
 
@@ -832,6 +860,11 @@
 
 	// ─── Carga ─────────────────────────────────────────────
 	async function loadInicial() {
+		/// Una recarga reconstruye Univer y borraría las celdas aún en cola.
+		if (pendientes) {
+			pedirRecalculo();
+			return;
+		}
 		loading = true;
 		loadError = '';
 		/// Releer el periodo trae lo que hay en el servidor, así que lo que se
@@ -958,16 +991,12 @@
 							toast.error('Sin conexión con el servidor: el cambio no se guardó.');
 							return;
 						}
-						pendientes++;
-						session.enviarPatch({
+						cola.agregar({
 							mes,
 							entity_type: 'liquidacion',
 							entity_id: binding.entityId,
 							field: binding.field,
 							value: valor,
-							// El CAS: si otro cambió la liquidación mientras
-							// tanto, el servidor rechaza y devuelve su versión.
-							base_version: hoja.version
 						});
 					}
 				})
@@ -1004,6 +1033,10 @@
 
 	// ─── Cambios de periodo ────────────────────────────────
 	async function cambiarPeriodo(nuevoAnio: number, nuevoMes: number, nuevoCorte: number) {
+		if (pendientes) {
+			toast.warning('Espera a que se guarden los cambios pendientes.');
+			return;
+		}
 		// Otro periodo, otras liquidaciones: la caché de desprendibles del
 		// anterior ya no vale, y el rebote pendiente apuntaba al libro viejo.
 		limpiarCacheDesprendibles();
@@ -1023,6 +1056,10 @@
 	 * servidor va a rechazar: fechas en orden y hasta `MAX_DIAS_RANGO` días.
 	 */
 	async function cambiarRango(nuevo: { desde: string; hasta: string }) {
+		if (pendientes) {
+			toast.warning('Espera a que se guarden los cambios pendientes.');
+			return;
+		}
 		if (!FECHA_ISO.test(nuevo.desde) || !FECHA_ISO.test(nuevo.hasta)) return;
 		if (nuevo.desde > nuevo.hasta) {
 			toast.warning('La fecha inicial tiene que ser anterior a la final.');
@@ -1135,11 +1172,10 @@
 			// misma liquidación iría con una `base_version` vieja y el servidor
 			// lo rechazaría por conflicto contra el propio usuario.
 			onAck: ({ entity_id, field, version, totales }) => {
-				pendientes = Math.max(0, pendientes - 1);
 				ultimoGuardado = new Date().toISOString();
 				const hoja = datos?.hojas.find((h) => h.liquidacionId === entity_id);
 				if (hoja) {
-					hoja.version = version;
+					hoja.version = Math.max(hoja.version, version);
 					if (totales) hoja.totales = totales as any;
 				}
 				/// Un alta o una baja de concepto adicional CAMBIA LA GEOMETRÍA del
@@ -1147,7 +1183,7 @@
 				/// debajo se corre. Repintar una celda no sirve; hay que rehacer la
 				/// hoja. Solo se recarga por eso: el retoque del importe en la
 				/// celda no entra en `adicionalesEnVuelo` y no remonta nada.
-				if (adicionalesEnVuelo.delete(String(field))) void loadInicial();
+				if (adicionalesEnVuelo.delete(String(field))) pedirRecalculo();
 
 				/// Un bono editado mueve media hoja —`TOTAL BONOS`, las líneas del
 				/// desprendible, el subtotal, el devengado y el neto— y ninguna de
@@ -1163,9 +1199,20 @@
 				 * vieja al lado de un devengado nuevo.
 				 */
 				if (CAMPOS_QUE_REHACEN_LA_HOJA.has(String(field ?? ''))) pedirRecalculo();
+				cola.acuse(entity_id, field);
 			},
 
 			onRemotePatch: (p) => {
+				const hojaRemota = datos?.hojas.find((h) => h.liquidacionId === p.entity_id);
+				if (hojaRemota && typeof p.version === 'number') hojaRemota.version = Math.max(hojaRemota.version, p.version);
+				if (cola.tieneCampo(p.entity_id, p.field)) {
+					if (cola.remoto(p.entity_id, p.field)) {
+						toast.warning('Otra sesión modificó una celda pendiente', {
+							description: 'Revisa tus cambios y usa Reintentar si quieres aplicarlos.'
+						});
+					}
+					return;
+				}
 				if (!ctx) return;
 				const destino = getNominaCellFor(ctx.unitId, String(p.entity_id), String(p.field));
 				/// Un concepto adicional SIN celda es uno que acaba de nacer (o que
@@ -1186,24 +1233,20 @@
 				if (hoja && typeof p.version === 'number') hoja.version = p.version;
 			},
 
-			onConflict: ({ entity_id, server_row }) => {
-				pendientes = Math.max(0, pendientes - 1);
+			onConflict: ({ entity_id, field, server_row }) => {
 				const hoja = datos?.hojas.find((h) => h.liquidacionId === entity_id);
-				toast.warning('Otra persona cambió esta liquidación', {
-					description: hoja
-						? `Se recargó la hoja de ${hoja.nombre} con lo que hay en el servidor.`
-						: 'Se recargó el periodo.',
+				if (hoja && typeof server_row?.version === 'number') hoja.version = server_row.version;
+				cola.fallo(entity_id, field, true);
+				toast.warning('La liquidación cambió en el servidor', {
+					description: 'Tus cambios siguen pendientes. Usa Reintentar para decidir si quieres aplicarlos.',
 					duration: 8000
 				});
-				if (server_row?.version && hoja) hoja.version = server_row.version;
-				void loadInicial();
 			},
 
-			onPatchFallido: ({ error, motivo }) => {
-				pendientes = Math.max(0, pendientes - 1);
-				fallidas++;
-				toast.error(motivo === 'timeout' ? 'El cambio no llegó al servidor' : 'Cambio rechazado', {
-					description: error || 'Vuelve a intentarlo; si sigue, recarga el periodo.',
+			onPatchFallido: ({ entity_id, field, error, motivo }) => {
+				cola.fallo(entity_id, field);
+				toast.error(motivo === 'timeout' ? 'No llegó el acuse del cambio' : 'Cambio rechazado', {
+					description: error || 'El cambio sigue pendiente. Puedes reintentarlo desde la barra superior.',
 					duration: 9000
 				});
 			},
@@ -1589,7 +1632,7 @@
 	}
 
 	function abrirConfiguracionNomina() {
-		antesDeSalir();
+		if (!antesDeSalir()) return;
 		const periodo = new URLSearchParams({ anio: String(anio), mes: String(mes) });
 		void goto(`/dashboard/nomina/configuraciones?${periodo}`);
 	}
@@ -1885,12 +1928,17 @@
 	}
 
 	function antesDeSalir(): boolean {
+		if (pendientes) {
+			toast.warning('Espera a que se guarden los cambios pendientes.');
+			return false;
+		}
 		session?.dispose();
 		session = null;
 		return true;
 	}
 
 	onDestroy(() => {
+		cola.dispose();
 		/// El rebote sobrevive al desmontaje si no se corta: dispararía
 		/// `loadInicial` sobre un componente que ya no está.
 		cancelarRecalculo();
@@ -2363,7 +2411,7 @@
 			distingue las tres situaciones que ese badge metía en una: hay algo
 			guardándose, todo está guardado, o hay cambios que se perdieron.
 		-->
-		<AutosaveIndicator {pendientes} {fallidas} {conectado} {ultimoGuardado} />
+		<AutosaveIndicator {pendientes} {fallidas} {conectado} {ultimoGuardado} onReintentar={reintentarCola} />
 		<!--
 			El rebote del recálculo, a la vista.
 			Sin esto, entre que se confirma una celda de bono y la hoja se rehace
