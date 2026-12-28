@@ -361,7 +361,8 @@
 	let conceptosAdicionales = $derived(
 		(hojaActiva?.devengos ?? [])
 			.filter((d) => d.clave.startsWith('adicional:'))
-			.map((d) => ({ nombre: d.nombre, valor: d.valor }))
+			.map((d) => ({ nombre: d.nombre, valor: d.valor,
+				suma_base_prestacional: d.suma_base_prestacional === true }))
 	);
 
 	/**
@@ -741,7 +742,7 @@
 	}
 
 	/** Manda el alta/baja por el socket. `valor: null` es la baja. */
-	function patchAdicional(nombre: string, valor: number | null) {
+	function patchAdicional(nombre: string, valor: number | null | string) {
 		const hoja = hojaActiva;
 		if (!hoja?.liquidacionId) {
 			toast.warning('Este conductor todavía no tiene liquidación en el periodo.');
@@ -760,6 +761,18 @@
 			field,
 			value: valor
 		});
+	}
+
+	function marcarBaseAdicional(nombre: string, incluir: boolean) {
+		const hoja = hojaActiva;
+		if (!hoja?.liquidacionId || !session) {
+			toast.error('Sin conexión con el servidor: la marca no se guardó.');
+			return;
+		}
+		const field = `adicional_base|${nombre}`;
+		adicionalesEnVuelo.add(field);
+		cola.agregar({ mes, entity_type: 'liquidacion', entity_id: hoja.liquidacionId,
+			field, value: incluir });
 	}
 
 	function syncUrl() {
@@ -1219,7 +1232,7 @@
 				/// acaban de quitar) en otro navegador: la fila no existe en esta
 				/// hoja, así que no hay nada que repintar y toca releer el periodo.
 				if (!destino) {
-					if (String(p.field).startsWith('adicional|')) void loadInicial();
+					if (String(p.field).startsWith('adicional|') || String(p.field).startsWith('adicional_base|')) void loadInicial();
 					return;
 				}
 				// `aplicarCeldaRemota` marca la ventana de eco: sin ella, esta
@@ -2554,8 +2567,10 @@
 		bloqueada={!!motivoBloqueoAdicionales()}
 		motivoBloqueo={motivoBloqueoAdicionales()}
 		guardando={pendientes > 0}
-		onAgregar={(nombre, valor) => patchAdicional(nombre, valor)}
+		onAgregar={(nombre, valor, incluir) => patchAdicional(nombre,
+			incluir ? JSON.stringify({ valor, suma_base_prestacional: true }) : valor)}
 		onEliminar={(nombre) => patchAdicional(nombre, null)}
+		onMarcarBase={marcarBaseAdicional}
 		onClose={() => (mostrarAdicionales = false)}
 	/>
 {/if}

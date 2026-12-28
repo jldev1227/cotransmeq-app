@@ -199,6 +199,7 @@ export interface ConceptoDTO {
 	cantidad: number | null;
 	valor: number;
 	editable: boolean;
+	suma_base_prestacional?: boolean;
 	/**
 	 * Importe MENSUAL que este concepto prorratea entre 30.
 	 *

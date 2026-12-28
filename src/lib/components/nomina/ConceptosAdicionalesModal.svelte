@@ -4,7 +4,7 @@
 	 *
 	 * QUÉ SON: el cajón de lo pactado a mano —`BONO ADICIONAL - NO SALARIAL`,
 	 * un pernocte de un mes anterior que se paga tarde, el `AJUSTE A NETO
-	 * PACTADO`—. Suman al devengado y no entran al IBC.
+	 * PACTADO`—. Suman al devengado; solo entran al IBC si se marcan.
 	 *
 	 * POR QUÉ UN MODAL Y NO UNA CELDA: el canvas puede cambiar el IMPORTE de
 	 * un concepto que ya existe (su celda está bindeada), pero no puede darlo
@@ -26,14 +26,15 @@
 	interface Props {
 		/** Conductor de la hoja abierta, para que se vea sobre quién se actúa. */
 		nombreHoja: string;
-		conceptos: { nombre: string; valor: number }[];
+		conceptos: { nombre: string; valor: number; suma_base_prestacional?: boolean }[];
 		/** Sin liquidación o en un estado que no admite edición. */
 		bloqueada?: boolean;
 		motivoBloqueo?: string;
 		/** Hay un cambio en vuelo: se apagan los botones para no duplicarlo. */
 		guardando?: boolean;
-		onAgregar: (nombre: string, valor: number) => void;
+		onAgregar: (nombre: string, valor: number, incluirBase: boolean) => void;
 		onEliminar: (nombre: string) => void;
+		onMarcarBase: (nombre: string, incluirBase: boolean) => void;
 		onClose: () => void;
 	}
 
@@ -45,11 +46,13 @@
 		guardando = false,
 		onAgregar,
 		onEliminar,
+		onMarcarBase,
 		onClose
 	}: Props = $props();
 
 	let nuevoValor = $state('');
 	let nuevoNombre = $state('');
+	let nuevaBase = $state(false);
 	let error = $state('');
 
 	const money = (v: number) =>
@@ -98,9 +101,10 @@
 			return;
 		}
 
-		onAgregar(nombre, valor);
+		onAgregar(nombre, valor, nuevaBase);
 		nuevoValor = '';
 		nuevoNombre = '';
+		nuevaBase = false;
 	}
 </script>
 
@@ -108,7 +112,7 @@
 	open={true}
 	eyebrow={nombreHoja}
 	title="Conceptos adicionales"
-	subtitle="Van al desprendible debajo de AUXILIO DE TRANSPORTE. Suman al devengado y no cotizan."
+	subtitle="Suman al devengado. Marca cada concepto si debe entrar en la base prestacional."
 	tamano="md"
 	bloqueado={guardando}
 	oncerrar={onClose}
@@ -125,6 +129,14 @@
 						<li class="fila">
 							<span class="importe" class:negativo={c.valor < 0}>{money(c.valor)}</span>
 							<span class="nombre">{c.nombre}</span>
+						<button type="button" class="base-toggle" class:activo={c.suma_base_prestacional === true}
+							role="switch" aria-checked={c.suma_base_prestacional === true}
+							aria-label="Sumar {c.nombre} a la base prestacional"
+							disabled={bloqueada || guardando}
+							onclick={() => onMarcarBase(c.nombre, c.suma_base_prestacional !== true)}>
+							<span class="switch-track"><span class="switch-thumb"></span></span>
+							<span>Base prestacional</span>
+						</button>
 							<button
 								type="button"
 								class="quitar"
@@ -168,6 +180,12 @@
 					/>
 				</label>
 			</div>
+			<button type="button" class="base-toggle base-toggle--nuevo" class:activo={nuevaBase}
+				role="switch" aria-checked={nuevaBase}
+				disabled={bloqueada || guardando} onclick={() => (nuevaBase = !nuevaBase)}>
+				<span class="switch-track"><span class="switch-thumb"></span></span>
+				<span>Sumar a la base prestacional</span>
+			</button>
 			{#if error}<p class="error">{error}</p>{/if}
 			<button type="button" class="btn-primary agregar" onclick={agregar} disabled={bloqueada || guardando}>
 				{guardando ? 'Guardando…' : 'Agregar al desprendible'}
@@ -211,7 +229,7 @@
 	}
 	.fila {
 		display: grid;
-		grid-template-columns: auto 1fr auto;
+		grid-template-columns: auto minmax(0, 1fr) auto auto;
 		align-items: center;
 		gap: 10px;
 		padding: 8px 10px 8px 12px;
@@ -233,6 +251,19 @@
 		color: var(--text-secondary);
 		overflow-wrap: anywhere;
 	}
+	.base-toggle { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none;
+		color: var(--text-secondary); font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+	.base-toggle:disabled { opacity: .5; cursor: not-allowed; }
+	.switch-track { width: 34px; height: 20px; padding: 2px; border-radius: 999px;
+		background: var(--border-default); transition: background .15s ease; }
+	.switch-thumb { display: block; width: 16px; height: 16px; border-radius: 50%;
+		background: white; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .15s ease; }
+	.base-toggle.activo .switch-track { background: var(--accion); }
+	.base-toggle.activo .switch-thumb { transform: translateX(14px); }
+	.base-toggle--nuevo { margin-top: 14px; }
+	@media (max-width: 36rem) { .fila { grid-template-columns: auto minmax(0, 1fr) auto; }
+		.fila .quitar { grid-column: 3; grid-row: 1; }
+		.fila .base-toggle { grid-column: 2 / -1; grid-row: 2; justify-self: start; } }
 	.quitar {
 		width: 28px;
 		height: 28px;
