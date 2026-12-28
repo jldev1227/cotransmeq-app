@@ -351,6 +351,10 @@ export async function construirDocDefinition(
 	firmas: FirmaConUrl[] = [],
 	recargosData: any = null
 ): Promise<any> {
+	// La firma de la prima no autoriza el desprendible de nómina.
+	const firmaNomina = firmas.find(
+		(firma) => (firma as FirmaConUrl & { origen_fallback?: string }).origen_fallback !== 'prima'
+	);
 
 	const color = MARCA_DISENO.oscuro;
 	const colorBg = MARCA_DISENO.suave;
@@ -641,9 +645,9 @@ export async function construirDocDefinition(
 		Number(safeValue(item.salud, 0)) + Number(safeValue(item.pension, 0)) + Number(safeValue(item.total_anticipos, 0));
 
 	let firmaDelConductor: string | null = null;
-	if (firmas && firmas[0]?.presignedUrl) {
+	if (firmaNomina?.presignedUrl) {
 		try {
-			firmaDelConductor = await imageToBase64Url(firmas[0].presignedUrl);
+			firmaDelConductor = await imageToBase64Url(firmaNomina.presignedUrl);
 		} catch {
 			// Sin firma queda la línea para firmar a mano.
 		}
@@ -1545,9 +1549,9 @@ export async function construirDocDefinition(
 	const controlDias: ControlDias | null = (recargosData as any)?.control_dias ?? null;
 	if (controlDias?.filas?.length && item.mostrar_control_dias !== false) {
 		let firmaControl: string | null = null;
-		if (firmas && firmas[0]?.presignedUrl) {
+		if (firmaNomina?.presignedUrl) {
 			try {
-				firmaControl = await imageToBase64Url(firmas[0].presignedUrl);
+				firmaControl = await imageToBase64Url(firmaNomina.presignedUrl);
 			} catch {
 				// Sin firma queda la línea para firmar a mano.
 			}

@@ -1041,7 +1041,7 @@ export const firmarDesprendiblePortal = async (
 };
 
 /**
- * Obtener desprendible completo + firma (con fallback a firma de prima).
+ * Obtener desprendible completo con su firma propia de nómina.
  */
 export const obtenerDesprendibleConFirma = async (id: string) => {
 	const response = await apiClient.get<{ success: boolean; data: any }>(
