@@ -2664,6 +2664,7 @@ function zonaDesprendible(args: {
 	let celdaVacaciones: string | null = null;
 	/// La licencia COTIZA: entra en la base prestacional como un devengo más.
 	let celdaLicencia: string | null = null;
+	const celdasAdicionalesBase: string[] = [];
 	let celdaDiasVillanueva: string | null = null;
 	let celdaDiasBase: string | null = null;
 	let filaSalud = -1;
@@ -2770,6 +2771,9 @@ function zonaDesprendible(args: {
 			if (dev.clave === 'incapacidad') celdaIncapacidad = `${L(colDevValor)}${r + 1}`;
 			if (dev.clave === 'vacaciones') celdaVacaciones = `${L(colDevValor)}${r + 1}`;
 			if (dev.clave === 'licencia') celdaLicencia = `${L(colDevValor)}${r + 1}`;
+			if (dev.clave.startsWith('adicional:') && dev.suma_base_prestacional === true) {
+				celdasAdicionalesBase.push(`${L(colDevValor)}${r + 1}`);
+			}
 			if (dev.clave === 'ajuste_salarial') celdaDiasVillanueva = `${L(colDevCant)}${r + 1}`;
 
 			const ref = refDeConcepto(dev.clave, reparto);
@@ -3559,7 +3563,8 @@ function zonaDesprendible(args: {
 	 *
 	 * Reproduce `baseIbc` de `liquidar.ts`, y SOLO esa suma:
 	 *
-	 *     salario devengado + incapacidad + vacaciones + parte del ajuste + recargos
+	 *     salario devengado + incapacidad + vacaciones + parte del ajuste
+	 *     + adicionales marcados + recargos
 	 *
 	 * · La parte del ajuste es la diferencia a nivelar —«Salario villanueva»
 	 *   menos el básico, nunca negativa— prorrateada por los días que se le
@@ -3611,7 +3616,7 @@ function zonaDesprendible(args: {
 				: '0';
 		const ibc =
 			`${celdaSalarioDevengado}+${celdaIncapacidad ?? 0}+${celdaVacaciones ?? 0}+${celdaLicencia ?? 0}` +
-			`+${parteAjuste}+${porCasillas}`;
+			`+${parteAjuste}+${celdasAdicionalesBase.length ? celdasAdicionalesBase.join('+') : '0'}+${porCasillas}`;
 		/// Las dos palancas de «descontar sobre el salario» son fijas por
 		/// liquidación —no se tocan en la hoja—, así que se resuelven aquí.
 		const soloSalud = hoja.descontarSaludSalario === true;
