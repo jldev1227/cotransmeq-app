@@ -635,6 +635,11 @@ export async function construirDocDefinition(
 			deducciones.push({ concepto: a.concepto || a.observaciones || '', valor: '', hija: true });
 		}
 	}
+	const deduccionesAdicionales = parseValues(item.deducciones_adicionales);
+	for (const d of deduccionesAdicionales) {
+		deducciones.push({ concepto: d.observaciones || d.nombre || 'Deducción adicional',
+			valor: formatCurrency(d.valor) });
+	}
 
 	// El neto es el de siempre: `sueldo_total` menos los intereses de cesantías,
 	// que se pagan aparte. Los ingresos se derivan del neto y las deducciones
@@ -642,7 +647,8 @@ export async function construirDocDefinition(
 	const sueldoAjustado =
 		Number(safeValue(item.sueldo_total, 0)) - Number(safeValue(item.interes_cesantias, 0));
 	const totalDeducciones =
-		Number(safeValue(item.salud, 0)) + Number(safeValue(item.pension, 0)) + Number(safeValue(item.total_anticipos, 0));
+		Number(safeValue(item.salud, 0)) + Number(safeValue(item.pension, 0)) + Number(safeValue(item.total_anticipos, 0))
+		+ deduccionesAdicionales.reduce((s, d) => s + (Number(d.valor) || 0), 0);
 
 	let firmaDelConductor: string | null = null;
 	if (firmaNomina?.presignedUrl) {

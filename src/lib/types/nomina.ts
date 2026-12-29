@@ -233,6 +233,7 @@ export interface Liquidacion {
 
 	// Conceptos adicionales
 	conceptos_adicionales?: ConceptoAdicional[];
+	deducciones_adicionales?: { observaciones?: string; nombre?: string; valor: number }[];
 	total_conceptos_adicionales_devengados: number;
 	total_conceptos_adicionales_deducciones: number;
 

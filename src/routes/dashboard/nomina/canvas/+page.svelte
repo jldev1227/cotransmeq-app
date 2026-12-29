@@ -85,6 +85,7 @@
 	import GenerarBorradoresNominaModal from '$lib/components/nomina/GenerarBorradoresNominaModal.svelte';
 	import NominaEstadoPanel from '$lib/components/nomina/NominaEstadoPanel.svelte';
 	import ConceptosAdicionalesModal from '$lib/components/nomina/ConceptosAdicionalesModal.svelte';
+	import DeduccionesAdicionalesModal from '$lib/components/nomina/DeduccionesAdicionalesModal.svelte';
 	import DiasDesprendibleModal from '$lib/components/nomina/DiasDesprendibleModal.svelte';
 	import PeriodoDesprendibleModal from '$lib/components/nomina/PeriodoDesprendibleModal.svelte';
 	import type { MarcasDias } from '$lib/utils/marcasDias';
@@ -349,6 +350,7 @@
 	 * existe sí se hace en su celda, que está bindeada como el resto.
 	 */
 	let mostrarAdicionales = $state(false);
+	let mostrarDeduccionesAdicionales = $state(false);
 
 	/**
 	 * Los conceptos de la hoja abierta, leídos de sus propios devengos.
@@ -374,6 +376,11 @@
 	 * cada tecleo en una celda de concepto remontaría el libro entero.
 	 */
 	const adicionalesEnVuelo = new Set<string>();
+	let deduccionesAdicionales = $derived(
+		(hojaActiva?.deducciones ?? [])
+			.filter((d) => d.clave.startsWith('deduccion_adicional:'))
+			.map((d) => ({ nombre: d.nombre, valor: d.valor }))
+	);
 
 	function motivoBloqueoAdicionales(): string {
 		if (!hojaActiva) return 'Abre la hoja de un conductor primero.';
@@ -761,6 +768,18 @@
 			field,
 			value: valor
 		});
+	}
+
+	function patchDeduccionAdicional(nombre: string, valor: number | null) {
+		const hoja = hojaActiva;
+		if (!hoja?.liquidacionId || !session) {
+			toast.error('Sin conexión o sin liquidación: el descuento no se guardó.');
+			return;
+		}
+		const field = `deduccion_adicional|${nombre}`;
+		adicionalesEnVuelo.add(field);
+		cola.agregar({ mes, entity_type: 'liquidacion', entity_id: hoja.liquidacionId,
+			field, value: valor });
 	}
 
 	function marcarBaseAdicional(nombre: string, incluir: boolean) {
@@ -1216,6 +1235,10 @@
 			},
 
 			onRemotePatch: (p) => {
+				if (String(p.field).startsWith('deduccion_adicional|')) {
+					void loadInicial();
+					return;
+				}
 				const hojaRemota = datos?.hojas.find((h) => h.liquidacionId === p.entity_id);
 				if (hojaRemota && typeof p.version === 'number') hojaRemota.version = Math.max(hojaRemota.version, p.version);
 				if (cola.tieneCampo(p.entity_id, p.field)) {
@@ -1833,6 +1856,16 @@
 			disabledHint: motivoBloqueoAdicionales() || undefined
 		},
 		{
+			id: 'deducciones-adicionales',
+			label: 'Deducciones adicionales',
+			hint: hojaActiva ? `Descuentos manuales de ${hojaActiva.nombre}.` : 'Abre la hoja de un conductor primero',
+			icon: iconoDeduccionAdicional,
+			badge: deduccionesAdicionales.length || null,
+			onSelect: () => (mostrarDeduccionesAdicionales = true),
+			disabled: !!accionEnCurso || !hojaActiva?.liquidacionId,
+			disabledHint: motivoBloqueoAdicionales() || undefined
+		},
+		{
 			id: 'enviar',
 			label: 'Enviar desprendibles',
 			hint: 'Manda el PDF por correo a cada conductor y deja constancia.',
@@ -1916,6 +1949,7 @@
 		{ key: 'periodo-desprendible', id: conductorActivo ?? undefined, open: mostrarPeriodo },
 		{ key: 'dias-desprendible', id: conductorActivo ?? undefined, open: mostrarDiasDesprendible },
 		{ key: 'adicionales-desprendible', id: conductorActivo ?? undefined, open: mostrarAdicionales },
+		{ key: 'deducciones-adicionales', id: conductorActivo ?? undefined, open: mostrarDeduccionesAdicionales },
 		{ key: 'generar-borradores-nomina', open: mostrarGenerar },
 		{ key: 'ver-desprendible', id: previewLiquidacionId ?? undefined, open: previewLiquidacionId !== null }
 	]);
@@ -1926,6 +1960,7 @@
 		mostrarPeriodo = referencia?.key === 'periodo-desprendible';
 		mostrarDiasDesprendible = referencia?.key === 'dias-desprendible';
 		mostrarAdicionales = referencia?.key === 'adicionales-desprendible';
+		mostrarDeduccionesAdicionales = referencia?.key === 'deducciones-adicionales';
 		mostrarGenerar = referencia?.key === 'generar-borradores-nomina';
 		if (referencia?.key === 'ver-desprendible' && referencia.id) {
 			if (previewLiquidacionId !== referencia.id) {
@@ -2034,6 +2069,14 @@
 		/>
 		<path stroke-linecap="round" stroke-linejoin="round" d="M20.5 3v4.2h-4.2" />
 		<path stroke-linecap="round" d="M8.5 12h7M12 8.5v7" opacity="0.45" />
+	</svg>
+{/snippet}
+
+{#snippet iconoDeduccionAdicional()}
+	<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+		stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+		<rect x="3" y="5" width="18" height="14" rx="2" />
+		<path d="M7 12h10" />
 	</svg>
 {/snippet}
 
@@ -2573,6 +2616,17 @@
 		onMarcarBase={marcarBaseAdicional}
 		onClose={() => (mostrarAdicionales = false)}
 	/>
+{/if}
+
+{#if mostrarDeduccionesAdicionales && hojaActiva}
+	<DeduccionesAdicionalesModal nombreHoja={hojaActiva.nombre}
+		conceptos={deduccionesAdicionales}
+		bloqueada={!!motivoBloqueoAdicionales()}
+		motivoBloqueo={motivoBloqueoAdicionales()}
+		guardando={pendientes > 0}
+		onAgregar={patchDeduccionAdicional}
+		onEliminar={(nombre) => patchDeduccionAdicional(nombre, null)}
+		onClose={() => (mostrarDeduccionesAdicionales = false)} />
 {/if}
 
 {#if mostrarGenerar}

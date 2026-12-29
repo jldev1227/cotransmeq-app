@@ -3025,7 +3025,9 @@ function zonaDesprendible(args: {
 	 * suyas.
 	 */
 	const subtotal = (rotulo: string, desde: number, hasta: number, formula: string) => {
-		if (desde < 0 || hasta < desde) return;
+		// Las deducciones manuales ocupan esta misma banda: no se pueden tapar
+		// con el subtotal visual de recargos.
+		if (desde < 0 || hasta < desde || desde <= ultimaDeduccion) return;
 		campo(desde, colDedConcepto, SPAN.DESP_DED_CONCEPTO, {
 			v: rotulo,
 			s: { ...base(), fs: 9, bl: 1, vt: VerticalAlign.MIDDLE }
@@ -3704,6 +3706,10 @@ function refDeConcepto(
 }
 
 function campoDeConcepto(clave: string): string | null {
+	if (clave.startsWith('deduccion_adicional:')) {
+		const nombre = clave.slice('deduccion_adicional:'.length).trim();
+		return nombre ? `deduccion_adicional|${nombre}` : null;
+	}
 	/**
 	 * Los conceptos adicionales no son una columna sino un elemento del Json
 	 * `conceptos_adicionales`, y se direccionan POR NOMBRE —igual que los
